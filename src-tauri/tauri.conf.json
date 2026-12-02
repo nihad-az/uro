@@ -57,7 +57,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5Z2ZFVWZCdDc0Q29jU1J3aDZHYmFnRGRNdWE3a2N6TENxOGhtcWtYd3Zaa0FBQkFBQUFBQUFBQUFBQUlBQUFBQTM5VTFodVY0ZjB6cFdQQUNIS25SNmE5WENSVWxEWVZic3dlYzljOVhUd3NuMDJVY1cvMUVtMEloWDZCVWtMRGpsS3NpUEpFcXgvVkg4cWEyaVoyU3hLWUZ4YldVb2Z4b0loTDkxUTYvQS9CYzhhcXI4YStXNFlKMW13Q09ZSGQ5ZldNaXhKWEs3Rnc9Cg==",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4QUQ3NDU5RjZBMzcyQTgKUldTb2NxUDJXWFN0Q092ZnZwMk1JTVlqMVhIcUxXOGp0blF5WkRDQnVuSER6Nm1zZi9CbjgyN0wK",
       "endpoints": [
         "https://github.com/nihad-az/uro/releases/latest/download/latest.json"
       ],
