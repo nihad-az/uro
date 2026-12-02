@@ -100,6 +100,7 @@ jobs:
         with:
           name: Uro ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
           files: |
             dist/*.exe
             dist/*.AppImage
