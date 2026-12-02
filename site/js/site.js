@@ -6,7 +6,6 @@
   const REL = window.URO_RELEASE, L = window.UroLogic, T = window.UroThemes, R = window.UroRoster;
   const ICON = {
     win: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.2 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.6h7.4V20L3 18.8zm8.4 0H21v8.9l-9.6-1.4z"/></svg>',
-    mac: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.5-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>',
     linux: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c-2.2 0-3.6 1.8-3.6 4.3 0 1.3.3 2.2-.4 3.4C6.9 11.6 5 13.9 5 16.6c0 .6.1 1.1.3 1.6-.6.3-1.3.6-1.3 1.3 0 .9 1.6 1 2.6 1.4 1 .5 1.6 1.1 2.6 1.1.8 0 1.3-.4 1.6-.9h2.4c.3.5.8.9 1.6.9 1 0 1.6-.6 2.6-1.1 1-.4 2.6-.5 2.6-1.4 0-.7-.7-1-1.3-1.3.2-.5.3-1 .3-1.6 0-2.7-1.9-5-3-6.9-.7-1.2-.4-2.1-.4-3.4C15.6 3.8 14.2 2 12 2zm-1.4 3.6c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1zm2.8 0c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1zM12 8.4c.8 0 1.9.5 1.9.9s-1.1 1-1.9 1-1.9-.6-1.9-1 1.1-.9 1.9-.9z"/></svg>',
     down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
@@ -14,9 +13,9 @@
   /* ---------- which computer is this? ---------- */
   function detectOS() {
     const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '') + ' ' + navigator.userAgent;
-    if (/Android|iPhone|iPad|iPod/i.test(p)) return null; // phones: show all three
+    if (/Android|iPhone|iPad|iPod/i.test(p)) return null; // phones: show both
     if (/Win/i.test(p)) return 'win';
-    if (/Mac/i.test(p)) return 'mac';
+    if (/Mac/i.test(p)) return 'mac'; // no Mac version: the page says so
     if (/Linux|X11|CrOS/i.test(p)) return 'linux';
     return null;
   }
@@ -24,36 +23,58 @@
   const href = f => new URL(REL.base + f.file.replace('{v}', REL.version), URO).href;
   const fname = f => f.file.replace('{v}', REL.version);
 
-  // every "Download" button on the site points at the visitor's best file (or the download page)
-  $$('[data-dl]').forEach(a => {
-    const p = os && REL.platforms[os];
-    if (p) { const f = p.files.find(x => x.main); a.href = href(f); a.setAttribute('download', ''); a.innerHTML = `${ICON.down}Download for ${p.name}`; }
-    else { a.href = new URL('download.html', URO).href; a.innerHTML = `${ICON.down}Download Uro`; }
-  });
-  $$('[data-version]').forEach(e => { e.textContent = 'v' + REL.version; });
+  function fillLinks() {
+    // every "Download" button on the site points at the visitor's best file (or the download page)
+    $$('[data-dl]').forEach(a => {
+      const p = os && REL.platforms[os];
+      if (p) { const f = p.files.find(x => x.main); a.href = href(f); a.setAttribute('download', ''); a.innerHTML = `${ICON.down}Download for ${p.name}`; }
+      else { a.href = new URL('download.html', URO).href; a.innerHTML = `${ICON.down}Download Uro`; }
+    });
+    $$('[data-version]').forEach(e => { e.textContent = 'v' + REL.version; });
+
+    // download page: the big card for this OS and one card per platform
+    const primary = $('#primary');
+    if (primary) {
+      const p = os && REL.platforms[os];
+      if (p) {
+        $('#pOS').innerHTML = `${ICON[os]} ${p.name} detected`;
+        $('#pRow').innerHTML = p.files.map(f => `<a class="btn ${f.main ? 'red' : ''}" href="${href(f)}" download>${ICON.down}${f.kind} <small>${f.ext}</small></a>`).join('');
+        $('#pMeta').innerHTML = `Uro v${REL.version} · ${p.note} · <a href="#all">Other systems</a>`;
+      } else if (os === 'mac') {
+        $('#pOS').textContent = 'No Mac version';
+        $('#pRow').innerHTML = '<a class="btn red" href="#all">Windows and Linux downloads</a>';
+        $('#pMeta').textContent = 'Uro is for Windows and Linux. On a Mac you can still try the live demo on the Uro page.';
+      } else {
+        $('#pOS').textContent = 'Pick your system below';
+        $('#pRow').innerHTML = '<a class="btn red" href="#all">See all downloads</a>';
+        $('#pMeta').textContent = 'Uro is a desktop app for Windows and Linux.';
+      }
+    }
+    $$('.plat').forEach(card => {
+      const key = card.dataset.os, p = REL.platforms[key];
+      card.classList.toggle('me', key === os);
+      if (!$('h3 svg', card)) $('h3', card).insertAdjacentHTML('afterbegin', ICON[key]);
+      $('.note', card).textContent = p.note;
+      $('.fl', card).innerHTML = p.files.map(f => `<a class="fbtn${f.main ? ' main' : ''}" href="${href(f)}" download title="${fname(f)}"><span class="ext">${f.ext}</span><span><b>${f.kind}</b><small>${f.hint}</small></span>${ICON.down}</a>`).join('');
+    });
+  }
+  fillLinks();
   $$('[data-yt]').forEach(a => { a.href = REL.youtube; });
 
-  // download page: the big card for this OS and one card per platform
-  const primary = $('#primary');
-  if (primary) {
-    const p = os && REL.platforms[os];
-    if (p) {
-      $('#pOS').innerHTML = `${ICON[os]} ${p.name} detected`;
-      $('#pRow').innerHTML = p.files.map(f => `<a class="btn ${f.main ? 'red' : ''}" href="${href(f)}" download>${ICON.down}${f.kind} <small>${f.ext}</small></a>`).join('');
-      $('#pMeta').innerHTML = `Uro v${REL.version} · ${p.note} · <a href="#all">Other systems</a>`;
-    } else {
-      $('#pOS').textContent = 'Pick your system below';
-      $('#pRow').innerHTML = '<a class="btn red" href="#all">See all downloads</a>';
-      $('#pMeta').textContent = 'Uro is a desktop app for Windows, macOS and Linux.';
-    }
+  /* Newest release, straight from GitHub: when a new version is published, every download button and
+     version label on the site switches to it by itself (release.js is only the fallback). */
+  if (REL.repo && $('[data-dl], #primary, [data-version]')) {
+    fetch(`https://api.github.com/repos/${REL.repo}/releases/latest`).then(r => r.ok ? r.json() : null).then(rel => {
+      if (!rel || !rel.tag_name) return;
+      const v = String(rel.tag_name).replace(/^v/, ''), names = new Set((rel.assets || []).map(x => x.name));
+      const all = Object.values(REL.platforms).flatMap(p => p.files);
+      if (v === REL.version || !all.filter(f => f.main).every(f => names.has(f.file.replace('{v}', v)))) return; // not fully built yet
+      REL.version = v; REL.base = `https://github.com/${REL.repo}/releases/download/${rel.tag_name}/`;
+      fillLinks();
+    }).catch(() => {});
   }
-  $$('.plat').forEach(card => {
-    const key = card.dataset.os, p = REL.platforms[key];
-    card.classList.toggle('me', key === os);
-    $('h3', card).insertAdjacentHTML('afterbegin', ICON[key]); $('.note', card).textContent = p.note;
-    $('.fl', card).innerHTML = p.files.map(f => `<a class="fbtn${f.main ? ' main' : ''}" href="${href(f)}" download title="${fname(f)}"><span class="ext">${f.ext}</span><span><b>${f.kind}</b><small>${f.hint}</small></span>${ICON.down}</a>`).join('');
-  });
-  $$('[data-platform-icons]').forEach(e => { e.insertAdjacentHTML('afterbegin', ICON.win + ICON.mac + ICON.linux); });
+
+  $$('[data-platform-icons]').forEach(e => { e.insertAdjacentHTML('afterbegin', ICON.win + ICON.linux); });
 
   /* ---------- live app frames (the real Uro window running in the browser) ---------- */
   const fit = sc => { const f = $('iframe', sc); if (f) f.style.transform = `scale(${sc.clientWidth / 1360})`; };
@@ -143,11 +164,19 @@
   const rv = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rv.unobserve(e.target); } }), { threshold: .12 }) : null;
   $$('.reveal').forEach(el => rv ? rv.observe(el) : el.classList.add('in'));
 
-  /* ---------- the sunglasses: click to flash, three quick clicks for Uroboros ---------- */
-  const mark = $('#mark'); let clicks = [];
+  /* ---------- the sunglasses: click to flash, seven quick clicks = 7 seconds of Uroboros, then it eases back ---------- */
+  const mark = $('#mark'); let clicks = [], eggT = [];
+  function egg() {
+    const b = document.body; eggT.forEach(clearTimeout); b.classList.remove('uro-out'); b.classList.add('uro'); window.uroLevel = .85; b.style.setProperty('--lv', '.85');
+    eggT = [
+      setTimeout(() => { window.uroLevel = 0; b.style.setProperty('--lv', '0'); }, 7000),
+      setTimeout(() => { b.classList.add('uro-out'); b.classList.remove('uro'); }, 9600),
+      setTimeout(() => b.classList.remove('uro-out'), 11800)
+    ];
+  }
   if (mark) mark.addEventListener('click', () => {
     mark.classList.remove('flash'); void mark.getBoundingClientRect(); mark.classList.add('flash'); if (window.uroGlint) window.uroGlint();
-    const now = Date.now(); clicks = clicks.filter(t => now - t < 900).concat(now);
-    if (clicks.length >= 3) { clicks = []; const on = !document.body.classList.contains('uro'); document.body.classList.toggle('uro', on); window.uroLevel = on ? .85 : 0; }
+    const now = Date.now(); clicks = (clicks.length && now - clicks[clicks.length - 1] < 700 ? clicks : []).concat(now);
+    if (clicks.length >= 7) { clicks = []; egg(); }
   });
 })();

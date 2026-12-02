@@ -2,10 +2,8 @@
    Opened in a normal browser (no window.uro), it runs on an in-memory preview API. */
 (function () {
   const $ = s => document.querySelector(s);
-  const R = window.UroRoster, L = window.UroLogic, T = window.UroThemes, esc = L.esc, CH = R.CH, ROLE = R.ROLE, ids = R.ids, cname = R.cname;
+  const R = window.UroRoster, L = window.UroLogic, T = window.UroThemes, B = window.UroBuilds, esc = L.esc, CH = R.CH, ROLE = R.ROLE, ids = R.ids, cname = R.cname;
 
-  // macOS: the hotkeys are Cmd+Option, so label them that way
-  if (/Mac/.test(navigator.platform || navigator.userAgent)) document.querySelectorAll('.hk kbd').forEach(k => { k.textContent = k.textContent.replace('Ctrl Alt', '⌘ ⌥'); });
 
   /* ---------- preview API (browser only) ---------- */
   function previewApi() {
@@ -13,7 +11,8 @@
     const d = seed ? { matches: (seed.matches || []).map(L.cleanMatch).filter(Boolean), state: L.normState(seed.state) } : { matches: [], state: L.normState({}) }; const ls = [];
     const pf = window.__uroPreviewFeeds || { codes: { list: [], t: 0, error: null }, queues: { data: null, t: 0, error: null } };
     const feeds = { ...pf, sources: { codes: { name: 'DBD Coupons', url: 'https://www.dbdcoupons.com/' }, queues: { name: 'Dead by Queue', url: 'https://www.deadbyqueue.com/' } } };
-    const out = () => ({ matches: d.matches, state: d.state, feeds, hasKey: false, overlay: null, watching: false, hotkeyErrors: [], pendingShot: null, preview: true });
+    let bk = window.__uroPreviewBackup || null;
+    const out = () => ({ matches: d.matches, state: d.state, feeds, hasKey: false, overlay: null, hotkeyErrors: [], preview: true, social: window.__uroPreviewSocial || null, update: window.__uroPreviewUpdate || null, backup: bk, backupDir: 'Documents › Uro Backups', shrine: window.__uroPreviewShrine || null, dbdSource: { name: 'dbd.tricky.lol', url: 'https://dbd.tricky.lol/' } });
     const emit = meta => ls.forEach(f => f(out(), meta || null));
     const ok = v => Promise.resolve(v || { ok: true });
     return {
@@ -23,11 +22,19 @@
       undo: () => { d.matches.pop(); emit(); return ok(); },
       setState: s => { d.state = L.normState(s); emit(); return ok(); },
       setSteamKey: () => ok(), steamSync: () => ok({ ok: false, error: 'Desktop app only.' }), pickFolder: () => ok({ ok: false }),
-      dismissShot: () => ok(), copyText: s => navigator.clipboard.writeText(s).then(() => ({ ok: true }), () => ({ ok: false })),
+      copyText: s => navigator.clipboard.writeText(s).then(() => ({ ok: true }), () => ({ ok: false })),
       openExternal: u => { window.open(u); return ok(); }, showDataFile: () => ok(), refreshFeeds: () => ok(), portrait: id => ok((window.__uroPreviewPortraits || {})[id] || null),
       importData: x => { if (!x || !Array.isArray(x.matches)) return ok({ ok: false, error: 'Not an Uro backup.' }); d.matches = x.matches.map(L.cleanMatch).filter(Boolean); d.state = L.normState(x.state); emit({ toast: 'Restored' }); return ok(); },
       wipe: () => { d.matches = []; d.state = L.normState({}); emit({ toast: 'Cleared' }); return ok(); },
-      onData: f => ls.push(f), onShot: () => {}
+      deleteLogs: () => { d.matches = []; emit({ toast: 'Logs deleted' }); return ok(); },
+      backupNow: () => { bk = { t: Date.now(), file: 'Uro logs (preview).json', count: d.matches.length }; emit({ toast: 'Backed up ' + d.matches.length + ' trials' }); return ok(); },
+      openBackups: () => ok(), restoreBackup: () => ok({ ok: false }),
+      // the website demo passes a slice of game data; without it the Builds/Shrine tabs explain they need the app
+      randomBuild: (r, locks) => ok(window.__uroPreviewDbd ? { ok: true, build: B.randomBuild(window.__uroPreviewDbd, r, locks) } : { ok: false, error: 'Random builds load game data in the desktop app.' }),
+      gameData: () => ok(window.__uroPreviewDbd ? { ok: true, data: window.__uroPreviewDbd } : { ok: false, error: 'The Randomizer loads game data in the desktop app.' }),
+      icons: list => ok(Object.fromEntries(list.map(x => [x.key, (window.__uroPreviewIcons || {})[x.key] || null]))),
+      refreshShrine: () => ok(),
+      onData: f => ls.push(f)
     };
   }
   const api = window.uro || previewApi();
@@ -52,7 +59,7 @@
   let mood = null; // 'win' | 'loss' after the last logged trial
   function quote() {
     if (!data) return Q.low[0];
-    const rm = data.matches.filter(m => m.r === role), n = L.run(rm, st()).cur, u = L.uroboros(data, role);
+    const rm = data.matches.filter(m => m.r === role), n = L.run(rm, st()).cur, u = uroNow();
     if (mood === 'loss') { let k = 0; for (let i = rm.length - 1; i >= 0 && !L.win(rm[i], st()); i--) k++; return LOSS[Math.max(0, k - 1) % LOSS.length]; }
     if (u.on) return URO[(u.streak + rm.length) % URO.length];
     const set = n >= 10 ? Q.god : n >= 5 ? Q.hot : n > 0 ? Q.low : Q.zero;
@@ -61,8 +68,26 @@
   function flashQuote(kind) {
     const q = $('#quote'); q.classList.remove('hit', 'miss'); void q.getBoundingClientRect(); q.classList.add(kind);
   }
-  function applyUroboros() {
+  /* Easter egg: seven quick clicks on the sunglasses = 7 seconds of Uroboros, whatever theme you're on (custom too),
+     then it eases back to your own look. egg: null | 'on' | 'fading' */
+  let egg = null, eggTimers = [];
+  const EGG_MS = 7000, EGG_FADE = 2600;
+  function uroNow() {
     const u = data ? L.uroboros(data, role) : { on: false, level: 0, streak: 0 };
+    if (u.on || !egg) return u;
+    return { on: true, level: egg === 'on' ? .85 : 0, streak: u.streak, egg: true };
+  }
+  function startEgg() {
+    eggTimers.forEach(clearTimeout); egg = 'on'; gaugeKey = ''; render();
+    toast('Complete global saturation.');
+    eggTimers = [
+      setTimeout(() => { egg = 'fading'; render(); }, EGG_MS), // the glow drains away while the colours hold...
+      setTimeout(() => { egg = null; gaugeKey = ''; document.body.classList.add('uro-out'); render(); }, EGG_MS + EGG_FADE), // ...then the colours slide back
+      setTimeout(() => document.body.classList.remove('uro-out'), EGG_MS + EGG_FADE + 2200)
+    ];
+  }
+  function applyUroboros() {
+    const u = uroNow();
     document.body.classList.toggle('uro', u.on);
     document.body.style.setProperty('--lv', u.level.toFixed(2));
     window.uroLevel = u.level;
@@ -73,16 +98,18 @@
   let weskerEgg = false, themeId = '';
   const pal = () => T.active(st().settings, { wesker: weskerEgg });
   function applyTheme(uro) {
+    applyCursor(pal(), uro);
     const p = pal(), m = st().settings.main, root = document.documentElement.style, b = document.body.classList;
-    const id = p.wesker ? 'wesker' : p.id;
+    const id = p.wesker ? 'wesker' : [p.id, p.a, p.b, p.bg, p.font].join(':');
     if (id !== themeId) {
       themeId = id;
       for (const [k, v] of [['--red', p.a], ['--red2', p.a2], ['--gold', p.b], ['--gold2', p.b2], ['--on-red', p.on], ['--acc-deep', p.aDeep], ['--acc-dark', p.aDark]]) p.wesker ? root.removeProperty(k) : root.setProperty(k, v);
-      b.toggle('themed', !p.wesker); b.toggle('t-k', !p.wesker && p.role === 'k'); b.toggle('t-s', !p.wesker && p.role === 's');
-      window.uroTheme = { rgb: p.a.slice(1).match(/../g).map(h => parseInt(h, 16)), role: p.wesker ? null : p.role };
+      b.toggle('themed', !p.wesker); b.toggle('t-k', !p.wesker && p.bg === 'k'); b.toggle('t-s', !p.wesker && p.bg === 's');
+      b.toggle('fdbd', p.font === 'dbd'); // the Dead by Daylight site's type; typewriter otherwise
+      window.uroTheme = { rgb: p.a.slice(1).match(/../g).map(h => parseInt(h, 16)), role: p.wesker ? null : p.bg };
     }
-    // the menu shows your main; Wesker's quotes come back in the default look and in Uroboros mode
-    const showMain = !p.wesker && !uro;
+    // the menu shows your main (also with a custom theme); Wesker's quotes come back in the default look and in Uroboros mode
+    const showMain = !!m.id && !T.theme(m.id).wesker && !weskerEgg && !uro;
     $('#quote').hidden = showMain; $('#mainChip').hidden = !showMain;
     if (showMain) {
       $('#mainName').textContent = cname(m.id); $('#mainRole').textContent = ROLE[m.role] + ' main';
@@ -110,36 +137,111 @@
     });
   }
 
+  /* 2v8: you and your partner's killers peek out from behind the ring, like on the overlay */
+  let duoWant = '';
+  function showDuo(pair) {
+    const box = $('#kpDuo'), key = pair ? pair.join('+') : '';
+    if (key === duoWant) return; duoWant = key;
+    box.innerHTML = ''; box.hidden = !pair; if (!pair) return;
+    pair.forEach((id, i) => {
+      const el = document.createElement('span'); el.className = 'pk ' + (i ? 'k2' : 'k1'); el.title = (i ? 'Partner: ' : 'You: ') + cname(id); box.appendChild(el);
+      loadPortrait(id, 'lg').then(u => { if (u && duoWant === key) { el.style.backgroundImage = `url("${u}")`; el.classList.add('has'); } }); // no picture yet: nothing shows
+    });
+  }
+
   /* ---------- log ---------- */
   function renderLog() {
     document.querySelectorAll('#role button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === role));
-    const sel = $('#char'), want = st().settings.last[role];
-    sel.innerHTML = ids(role).map(id => `<option value="${id}">${esc(CH[id].name)}</option>`).join('');
-    sel.value = CH[want] && CH[want].r === role ? want : ids(role)[0];
+    const want = st().settings.last[role], c = CH[want] && CH[want].r === role ? want : ids(role)[0];
+    const mode = st().settings.mode[role];
+    $('#mode').innerHTML = (role === 'k' ? [['solo', 'Solo'], ['duo', '2v8 duo']] : [['solo', 'Solo'], ['squad', 'Squad']]).map(([v, t]) => `<button type="button" data-m="${v}" aria-pressed="${mode === v}">${t}</button>`).join('');
+    setChar($('#charBtn'), c);
+    $('#duoBox').hidden = !(role === 'k' && mode === 'duo'); $('#squadBox').hidden = !(role === 's' && mode === 'squad');
+    $('#adept').closest('label').hidden = mode !== 'solo'; // no adepts in 2v8 or squads
+    if (role === 'k' && mode === 'duo') { setChar($('#duoBtn'), st().settings.duo.c); if (document.activeElement !== $('#duoName')) $('#duoName').value = st().settings.duo.name; }
+    if (role === 's' && mode === 'squad' && document.activeElement !== $('#squadNames')) $('#squadNames').value = st().settings.squad.names;
+    $('#logCount').textContent = data.matches.length ? data.matches.length + ' trials logged' : '';
     $('#adept').checked = st().settings.adeptMode;
     $('#hkOn').checked = st().settings.hotkeys;
     $('#hkErr').textContent = data.hotkeyErrors && data.hotkeyErrors.length ? 'In use by another app: ' + data.hotkeyErrors.join(', ') : '';
-    const kw = st().settings.killerWin;
-    if (role === 'k') { $('#res').className = 'res'; $('#res').innerHTML = [0, 1, 2, 3, 4].map(k => `<button type="button" data-v="${k}" class="${k >= kw ? 'win' : ''}">${k}K</button>`).join(''); }
+    const kw = st().settings.killerWin, dw = st().settings.duoWin, sw = st().settings.squadWin;
+    if (role === 'k' && mode === 'duo') { $('#res').className = 'res duo'; $('#res').innerHTML = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button type="button" data-v="${k}" class="${k >= dw ? 'win' : ''}">${k}</button>`).join(''); }
+    else if (role === 'k') { $('#res').className = 'res'; $('#res').innerHTML = [0, 1, 2, 3, 4].map(k => `<button type="button" data-v="${k}" class="${k >= kw ? 'win' : ''}">${k}K</button>`).join(''); }
+    else if (mode === 'squad') { $('#res').className = 'res'; $('#res').innerHTML = [0, 1, 2, 3, 4].map(n => `<button type="button" data-v="${n}" class="${n >= sw ? 'win' : ''}">${n}/4</button>`).join(''); }
     else { $('#res').className = 'res s'; $('#res').innerHTML = '<button type="button" data-v="1" class="win">Escaped</button><button type="button" data-v="0">Died</button>'; }
-    const ms = data.matches, rm = ms.filter(m => m.r === role), r = L.run(rm, st()), c = sel.value, cr = L.run(rm.filter(m => m.c === c), st());
+    const ms = data.matches, rm = mode === 'squad' ? L.squadOf(ms, st().settings.squad.names) : L.stream(ms, role, mode), all = L.run(rm, st()); // squads: this group of teammates only
+    // solo: the ring is the selected character's streak (with anything you brought in); 2v8 / squad: the team streak
+    const r = mode === 'solo' ? L.charStreak(data, c) : all;
     const today = rm.filter(m => L.sameDay(m.t, Date.now())), tw = today.filter(win).length;
-    const uro = L.uroboros(data, role).on, gp = uro ? null : pal(), gk = role + ':' + r.cur + ':' + (uro ? 'uro' : gp.wesker ? 'w' : gp.id);
+    const uro = (mode === 'solo' || egg) && uroNow().on, gp = uro ? null : pal(), gk = role + mode + ':' + r.cur + ':' + (uro ? 'uro' : gp.wesker ? 'w' : gp.id);
     if (gk !== gaugeKey) { // only redraw when the streak or colours change, so the liquid keeps flowing
       const prev = gaugeKey && gaugeKey.split(':')[0] === role ? +gaugeKey.split(':')[1] : r.cur;
-      $('#gauge').innerHTML = L.gaugeSVG(r.cur, 'main', { prev, see: true, pal: gp }); gaugeKey = gk;
+      $('#gauge').innerHTML = L.gaugeSVG(r.cur, 'main', { prev, see: mode !== 'duo', pal: gp }); gaugeKey = gk;
     }
-    showPortrait(c);
+    showPortrait(mode === 'duo' ? null : c); showDuo(mode === 'duo' ? [c, st().settings.duo.c] : null);
     renderSuggest();
-    $('#gauge').setAttribute('aria-label', ROLE[role] + ' win streak ' + r.cur);
-    $('#stats').innerHTML = `<div><b>${r.best}</b><span>Best</span></div><div><b>${tw}–${today.length - tw}</b><span>Today</span></div><div><b>${cr.cur}</b><span>${esc(cname(c).replace(/^The /, ''))}</span></div>`;
+    $('#gauge').setAttribute('aria-label', (mode === 'solo' ? cname(c) : ROLE[role]) + ' win streak ' + r.cur);
+    const third = mode === 'duo' ? `<div><b>${dw}+</b><span>of 8 to win</span></div>` : mode === 'squad' ? `<div><b>${L.squads(data).length}</b><span>Squads</span></div>` : `<div><b>${all.cur}</b><span>All ${ROLE[role].toLowerCase()}s</span></div>`;
+    $('#stats').innerHTML = `<div><b>${r.best}</b><span>${mode === 'duo' ? 'Best duo' : mode === 'squad' ? 'Best, this squad' : 'Best'}</span></div><div><b>${tw}–${today.length - tw}</b><span>Today</span></div>${third}`;
     const rec = ms.slice(-8).reverse();
-    $('#recent').innerHTML = rec.length ? rec.map(m => `<li><span class="pill${win(m) ? ' w' : ''}">${m.r === 'k' ? (+m.k) + 'K' : m.e ? 'ESC' : 'DEAD'}</span><span>${esc(cname(m.c))}${m.a ? ' · adept' : ''}</span><time>${new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><button class="x" type="button" data-del="${m.t}" aria-label="Delete">×</button></li>`).join('')
+    $('#recent').innerHTML = rec.length ? rec.map(m => `<li><span class="pill${win(m) ? ' w' : ''}">${m.mode === 'duo' ? m.k + '/8' : m.mode === 'squad' ? m.n + '/4' : m.r === 'k' ? (+m.k) + 'K' : m.e ? 'ESC' : 'DEAD'}</span><span>${esc(cname(m.c))}${m.mode === 'duo' ? ' · 2v8' + (m.p ? ' with ' + esc(m.p) : '') : m.mode === 'squad' ? ' · squad' + (L.squadNames(m.q).length ? ' with ' + esc(L.squadNames(m.q).join(', ')) : '') : ''}${m.a && !m.mode ? ' · adept' : ''}</span><time>${new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><button class="x" type="button" data-del="${m.t}" aria-label="Delete">×</button></li>`).join('')
       : '<li class="empty">No trials yet.</li>';
-    const sh = data.pendingShot;
-    $('#shot').hidden = !sh;
-    if (sh) $('#shot').innerHTML = `<img alt="" src="${esc(fileUrl(sh.path))}"><div class="row between"><span>Scoreboard captured</span><button class="btn ghost" type="button" id="shotX">Dismiss</button></div>`;
   }
+
+  /* ---------- Streaks: every character's own streak, and bringing in streaks from before Uro ---------- */
+  let skRole = null, skEditing = false;
+  function renderStreaks() {
+    skRole = skRole || st().settings.main.role || role;
+    document.querySelectorAll('#skRole button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === skRole));
+    $('#skEdit').hidden = skEditing || skRole === 'q'; $('#skBar').hidden = !skEditing; $('#skSort').disabled = skEditing;
+    if (skRole === 'q') return renderSquads();
+    $('#skHint').textContent = skEditing ? 'Bringing in streaks: fill in only the characters you have streaks with.' : 'Every character keeps their own streak. Click one to play them.';
+    const sort = $('#skSort').value, rows = ids(skRole).map(id => ({ id, ...L.charStreak(data, id) }));
+    const by = { cur: (a, b) => b.cur - a.cur || b.best - a.best, best: (a, b) => b.best - a.best || b.cur - a.cur, trials: (a, b) => b.trials - a.trials, name: (a, b) => CH[a.id].name.localeCompare(CH[b.id].name) }[sort];
+    if (!skEditing) rows.sort((a, b) => by(a, b) || ids(skRole).indexOf(a.id) - ids(skRole).indexOf(b.id));
+    const key = JSON.stringify([skRole, sort, skEditing, rows]); if ($('#skList').dataset.key === key) return; $('#skList').dataset.key = key;
+    const word = skRole === 'k' ? 'wins' : 'escapes';
+    $('#skList').innerHTML = rows.map(x => {
+      const imp = st().imported[x.id], idle = !x.trials && !imp;
+      if (skEditing) return `<div class="sk edit"><span class="mp" data-pid="${x.id}"></span><b>${esc(cname(x.id))}</b>
+        <label><span>Current</span><input type="number" min="0" max="99999" inputmode="numeric" data-imp="${x.id}" data-k="cur" value="${imp ? imp.cur : ''}" placeholder="0"></label>
+        <label><span>Best ever</span><input type="number" min="0" max="99999" inputmode="numeric" data-imp="${x.id}" data-k="best" value="${imp ? imp.best : ''}" placeholder="0"></label></div>`;
+      return `<button type="button" class="sk${idle ? ' idle' : ''}${x.id === st().settings.last[skRole] ? ' on' : ''}" data-play="${x.id}"><span class="mp" data-pid="${x.id}"></span>
+        <span class="nm"><b>${esc(cname(x.id))}</b><small>${x.trials ? `${x.trials} trial${x.trials === 1 ? '' : 's'} · ${Math.round(x.wins / x.trials * 100)}% ${word}` : imp ? 'Brought in' : 'Not played yet'}</small></span>
+        <span class="n cur"><b>${x.cur}</b><small>Current</small></span><span class="n"><b>${x.best}</b><small>Best</small></span></button>`;
+    }).join('');
+    rows.forEach(x => loadPortrait(x.id, 'sm').then(u => { const el = document.querySelector(`#skList [data-pid="${x.id}"]`); if (u && el) el.style.backgroundImage = `url("${u}")`; }));
+  }
+  function renderSquads() {
+    $('#skHint').textContent = 'Every group of teammates keeps its own streak (same names in any order). Click one to play with them.';
+    const sort = $('#skSort').value, cur = L.squadKey(st().settings.squad.names), rows = L.squads(data);
+    const by = { cur: (a, b) => b.cur - a.cur || b.best - a.best, best: (a, b) => b.best - a.best || b.cur - a.cur, trials: (a, b) => b.trials - a.trials, name: (a, b) => a.label.localeCompare(b.label) }[sort];
+    rows.sort((a, b) => by(a, b) || b.last - a.last);
+    const key = JSON.stringify(['q', sort, cur, rows]); if ($('#skList').dataset.key === key) return; $('#skList').dataset.key = key;
+    $('#skList').innerHTML = rows.length ? rows.map(x => `<button type="button" class="sk${x.key === cur ? ' on' : ''}" data-squad="${esc(x.q)}"><span class="mp sq">${x.key ? x.label.split(', ').length + 1 : '?'}</span>
+        <span class="nm"><b>${esc(x.label)}</b><small>${x.trials} trial${x.trials === 1 ? '' : 's'} · ${Math.round(x.wins / x.trials * 100)}% escaped</small></span>
+        <span class="n cur"><b>${x.cur}</b><small>Current</small></span><span class="n"><b>${x.best}</b><small>Best</small></span></button>`).join('')
+      : '<p class="hint">No squad trials yet. On the Log tab pick Survivor, then Squad, and type your teammates\' names.</p>';
+  }
+  $('#skRole').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !skEditing) { skRole = b.dataset.r; render(); } });
+  $('#skSort').onchange = () => render();
+  $('#skEdit').onclick = () => { skEditing = true; render(); const f = $('#skList input'); if (f) f.focus(); };
+  $('#skCancel').onclick = () => { skEditing = false; render(); };
+  $('#skSave').onclick = () => {
+    const vals = {}; document.querySelectorAll('#skList input[data-imp]').forEach(i => { (vals[i.dataset.imp] = vals[i.dataset.imp] || {})[i.dataset.k] = i.value === '' ? 0 : Math.max(0, Math.round(+i.value || 0)); });
+    let n = 0;
+    setState(s => {
+      for (const [id, v] of Object.entries(vals)) {
+        const old = s.imported[id], cur = v.cur || 0, best = Math.max(cur, v.best || 0);
+        if (!cur && !best) { delete s.imported[id]; continue; }
+        if (old && old.cur === cur && old.best === best) continue; // unchanged: keep counting from when it was entered
+        s.imported[id] = { cur, best, t: Date.now() }; n++;
+      }
+    });
+    skEditing = false; render(); toast(n ? `Saved ${n} streak${n > 1 ? 's' : ''}. Uro counts on from here.` : 'No changes');
+  };
+  $('#skList').addEventListener('click', e => { const q = e.target.closest('[data-squad]'); if (!q) return; role = 's'; setState(s => { s.settings.squad.names = q.dataset.squad; s.settings.mode.s = 'squad'; }); location.hash = '#log'; });
+  $('#skList').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (!b) return; const id = b.dataset.play; role = CH[id].r; setState(s => { s.settings.last[role] = id; s.settings.mode[role] = 'solo'; }); location.hash = '#log'; });
 
   /* ---------- adepts ---------- */
   function renderAdepts() {
@@ -203,6 +305,7 @@
   /* ---------- Theme tab: pick a main ---------- */
   let gridRole = null;
   function renderTheme() {
+    renderCustom();
     const m = st().settings.main; gridRole = gridRole || m.role;
     const show = gridRole;
     document.querySelectorAll('#mainRoleSeg button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.m || null) === (show || null)));
@@ -219,6 +322,22 @@
       list.forEach(id => loadPortrait(id, 'sm').then(u => { const el = document.querySelector(`#mainGrid [data-pid="${id}"]`); if (u && el) el.style.backgroundImage = `url("${u}")`; }));
     }
   }
+  /* ---------- custom theme ---------- */
+  function renderCustom() {
+    const c = st().settings.custom;
+    $('#cuOn').checked = c.on; $('#cuBody').classList.toggle('off', !c.on);
+    if (document.activeElement !== $('#cuA')) $('#cuA').value = c.a; if (document.activeElement !== $('#cuB')) $('#cuB').value = c.b;
+    $('#cuAv').textContent = c.a; $('#cuBv').textContent = c.b;
+    for (const [id, v] of [['#cuBg', c.bg], ['#cuFont', c.font], ['#cuCur', c.cursor]]) document.querySelectorAll(id + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+    $('#cuFromMain').hidden = !st().settings.main.id;
+  }
+  const setCustom = fn => setState(s => { fn(s.settings.custom); s.settings.custom.on = true; });
+  $('#cuOn').onchange = e => setState(s => { s.settings.custom.on = e.target.checked; });
+  const cuT = {}; // colour pickers update live, saved a moment after you stop dragging
+  for (const [id, k] of [['#cuA', 'a'], ['#cuB', 'b']]) $(id).addEventListener('input', e => { clearTimeout(cuT[k]); const v = e.target.value; cuT[k] = setTimeout(() => setCustom(c => { c[k] = v; }), 60); });
+  for (const [id, k] of [['#cuBg', 'bg'], ['#cuFont', 'font'], ['#cuCur', 'cursor']]) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCustom(c => { c[k] = b.dataset.v; }); });
+  $('#cuFromMain').onclick = () => { const t = T.theme(st().settings.main.id); setCustom(c => { c.a = t.a; c.b = t.b; c.bg = t.role || 'k'; }); };
+
   $('#mainRoleSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const r = b.dataset.m || null;
     gridRole = r;
@@ -236,14 +355,159 @@
 
   /* ---------- first launch: who do you main? ---------- */
   function maybeWelcome() {
-    const s = st().settings; $('#welcome').hidden = s.asked || !!s.main.role;
+    const s = st().settings, needName = !s.name && !s.nameAsked, needMain = !s.asked && !s.main.role;
+    $('#welcome').hidden = !(needName || needMain);
+    $('#wName').hidden = !needName; $('#wMain').hidden = needName;
   }
+  $('#nameForm').addEventListener('submit', e => { e.preventDefault(); const n = $('#nameIn').value.trim(); setState(s => { s.settings.name = n; s.settings.nameAsked = true; }); if (n) toast(greeting() + ', ' + n); });
+  $('#nameSkip').onclick = () => setState(s => { s.settings.nameAsked = true; });
+  $('#nameEdit').addEventListener('change', e => setState(s => { s.settings.name = e.target.value; s.settings.nameAsked = true; }));
+
+  /* ---------- greeting, by the time on this computer ---------- */
+  function greeting(d) { const h = (d || new Date()).getHours(); return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening'; }
+  function renderGreet() {
+    const n = st().settings.name, g = $('#greet'), t = greeting() + (n ? ', ' : '') ;
+    if (g.dataset.t !== t + n) { g.dataset.t = t + n; g.innerHTML = esc(t) + (n ? `<b>${esc(n)}</b>` : ''); }
+    if (document.activeElement !== $('#nameEdit')) $('#nameEdit').value = n;
+  }
+  const when = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  // a new day (and the greeting) at midnight, after sleep, and every minute
+  (function tick() { const n = new Date(), next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1); setTimeout(() => { render(); tick(); }, Math.min(next - n, 60000)); })();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  /* ---------- cursor: shaped and coloured after your main (Wesker red and gold by default) ---------- */
+  let cursorKey = '';
+  function applyCursor(p, uro) {
+    const a = uro ? '#ff2040' : p.a, b = uro ? '#1a0306' : p.wesker ? '#c9a24a' : p.b, shape = uro ? 'uro' : p.cursor || 'w';
+    const key = a + b + shape; if (key === cursorKey) return; cursorKey = key;
+    const svg = (body, w, h) => 'url("data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`) + '")';
+    const arrow = {
+      w: `<path d="M2 2 2 22 7.5 16.5 11 25 14.5 23.5 11 15 18.5 15Z" fill="#0b0b0d" stroke="${b}" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 6.5 4.5 17 7.6 13.9 Z" fill="${a}"/>`,
+      k: `<path d="M2 2 22 9 13 12 10 22Z" fill="#0b0b0d" stroke="${a}" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 4.5 16 8.5 11.4 10.3Z" fill="${a}"/><path d="M10 22 12.5 14" stroke="${b}" stroke-width="1.2"/>`,
+      s: `<path d="M3 3 3 21 8 16.5 11.5 24 14.5 22.6 11.2 15.3 17.5 15Z" fill="#0b0b0d" stroke="${a}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="6.2" cy="9.5" r="2.2" fill="${b}"/>`,
+      uro: `<path d="M2 2 2 22 7.5 16.5 11 25 14.5 23.5 11 15 18.5 15Z" fill="#050203" stroke="${a}" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 6c3 3 1 6 4 8" fill="none" stroke="${a}" stroke-width="1.4" stroke-linecap="round"/>`
+    }[shape];
+    const pointer = `<g transform="translate(1 1)">${arrow}</g><circle cx="21" cy="21" r="4" fill="${a}" stroke="#0b0b0d" stroke-width="1.5"/>`;
+    const r = document.documentElement.style;
+    r.setProperty('--cur', svg(arrow, 26, 28) + ' 2 2, auto');
+    r.setProperty('--cur-pt', svg(pointer, 28, 28) + ' 3 3, pointer');
+  }
+
+  /* ---------- Randomizer: random builds, with any slot chosen by you ----------
+     Click a slot to choose it yourself (it stays on every roll); click its lock to make it random again.
+     Killer: killer, power add-ons, 4 perks. Survivor: item, add-ons, 4 perks (no character: it doesn't matter who you play). */
+  let bRole = null, build = null, game = null, gameErr = null, rollingNow = false; const chosen = {}; // slot -> true when you picked or locked it
+  const RAR = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', veryrare: 'Very rare', ultrarare: 'Ultra rare', visceral: 'Visceral' };
+  const iconKey = (kind, x) => kind + ':' + x.id;
+  const lockBtn = (slot, on) => `<button type="button" class="lock${on ? ' on' : ''}" data-lock="${slot}" aria-pressed="${!!on}" title="${on ? 'Kept: click to randomize again' : 'Keep on the next roll'}"><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 ${on ? '10 0v3' : '9.6-2'}" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="5" y="11" width="14" height="10" rx="1.5" fill="currentColor"/></svg></button>`;
+  function slotHTML(kind, x, slot, lockAs) {
+    const on = chosen[lockAs || slot]; // a killer's power is part of the killer: it locks with them
+    if (!x) return `<div class="bslot empty ${kind}" data-slot="${slot}"><span class="ic"><span class="ph">+</span></span><b>Choose</b></div>`;
+    return `<div class="bslot ${kind}${x.ra ? ' r-' + x.ra : ''}${on ? ' kept' : ''}" data-slot="${slot}" tabindex="0" role="button" aria-label="${esc(x.n)}: choose another"><span class="ic" data-ic="${esc(iconKey(kind, x))}"><span class="ph">${esc(x.n.slice(0, 1))}</span></span>${lockBtn(lockAs || slot, on)}<b>${esc(x.n)}</b>${x.ra && RAR[x.ra] ? `<small>${RAR[x.ra]}</small>` : ''}${x.o ? `<small>${esc(cname(x.o))}</small>` : ''}${kind === 'power' && build && build.char ? `<small>${esc(cname(build.char))}'s power${on ? ' · locked with them' : ''}</small>` : ''}<div class="tip">${x.d || ''}</div></div>`;
+  }
+  async function loadGame() {
+    if (game) return game;
+    const r = await api.gameData();
+    if (!r || !r.ok) { gameErr = (r && r.error) || 'Couldn\'t load game data.'; return null; }
+    if (r.error) toast('Using saved game data: ' + r.error);
+    game = r.data; gameErr = null; return game;
+  }
+  function renderBuilds() {
+    bRole = bRole || st().settings.main.role || role;
+    document.querySelectorAll('#bRole button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === bRole));
+    $('#bCredit').innerHTML = `Game data: <a href="#" data-ext="https://dbd.tricky.lol/">dbd.tricky.lol</a> · icons: <a href="#" data-ext="https://deadbydaylight.wiki.gg/">Dead by Daylight Wiki</a>`;
+    if (!build && !gameErr && !rollingNow) { rollingNow = true; roll().finally(() => { rollingNow = false; }); } // first visit: roll one right away
+    if (gameErr && !build) { $('#build').innerHTML = `<p class="hint">${esc(gameErr)}</p>`; $('#build').dataset.key = ''; return; }
+    if (!build || build.role !== bRole) return;
+    const b = build, key = JSON.stringify([b, chosen]); if ($('#build').dataset.key === key) return; $('#build').dataset.key = key;
+    $('#build').className = 'build ' + (b.role === 'k' ? 'k' : 's');
+    const charHTML = b.role === 'k' ? `<div class="bchar${chosen.char ? ' kept' : ''}" data-slot="char" role="button" tabindex="0" aria-label="Choose the killer"><span class="bp" id="bPic"></span>${lockBtn('char', chosen.char)}<b>${esc(cname(b.char))}</b><small>${chosen.char ? 'Your pick' : 'Random killer'}</small></div>` : '';
+    $('#build').innerHTML = `${charHTML}
+      <div class="bgear"><div class="bitem">${b.role === 'k' ? slotHTML('power', b.item, 'item', 'char') : slotHTML('item', b.item, 'item')}</div><div class="badd">${b.addons.map((x, i) => slotHTML('addon', x, 'a' + i)).join('')}</div></div>
+      <div class="bperks">${b.perks.map((x, i) => slotHTML('perk', x, 'p' + i)).join('')}</div>`;
+    if (b.char) loadPortrait(b.char, 'lg').then(u => { const el = $('#bPic'); if (u && el) el.style.backgroundImage = `url("${u}")`; });
+    const want = [[b.role === 'k' ? 'power' : 'item', b.item], ...b.addons.map(a => ['addon', a]), ...b.perks.map(p => ['perk', p])].filter(x => x[1]);
+    setIcons(want.map(([k, x]) => ({ key: iconKey(k, x), img: x.img, name: x.n })));
+  }
+  function setIcons(list, scope) {
+    return api.icons(list).then(got => {
+      for (const [k, u] of Object.entries(got || {})) if (u) (scope || document).querySelectorAll(`[data-ic="${CSS.escape(k)}"]`).forEach(el => { el.style.backgroundImage = `url("${u}")`; el.classList.add('has'); });
+    });
+  }
+  async function roll() {
+    if (!(await loadGame())) return render();
+    const keep = build && build.role === bRole ? {
+      char: chosen.char ? build.char : null, item: chosen.item ? build.item : null,
+      perks: [0, 1, 2, 3].map(i => chosen['p' + i] ? build.perks[i] : null), addons: [0, 1].map(i => chosen['a' + i] ? build.addons[i] : null) } : {};
+    $('#build').classList.remove('rolling'); void $('#build').offsetWidth; $('#build').classList.add('rolling');
+    build = B.randomBuild(game, bRole, keep); render();
+  }
+  // choosing a slot yourself
+  async function chooseSlot(slot) {
+    if (!(await loadGame()) || !build) return;
+    const b = build, set = (fn, label) => { fn(); chosen[slot] = true; $('#build').dataset.key = ''; render(); if (label) toast(label); };
+    if (slot === 'char') return openPicker('k', b.char, 'Randomize with this killer', id => set(() => {
+      b.char = id; const pw = game.powers[id]; if (!pw) return;
+      b.item = { id: pw.id, n: pw.n, d: pw.d, img: pw.img, power: true };
+      const kept = [0, 1].map(i => chosen['a' + i] && pw.addons.some(x => x.id === b.addons[i].id) ? b.addons[i] : null);
+      [0, 1].forEach(i => { if (!kept[i]) delete chosen['a' + i]; });
+      b.addons = B.randomBuild(game, 'k', { char: id, addons: kept }).addons;
+    }));
+    if (slot === 'item' && b.role === 'k') return chooseSlot('char');
+    if (slot === 'item') return openList('Choose an item', game.items.map(x => ({ ...x, kind: 'item' })), b.item && b.item.id, x => set(() => {
+      b.item = x; const kept = [0, 1].map(i => chosen['a' + i] && b.addons[i] && b.addons[i].t === x.t ? b.addons[i] : null);
+      [0, 1].forEach(i => { if (!kept[i]) delete chosen['a' + i]; });
+      b.addons = B.randomBuild(game, 's', { item: x, addons: kept }).addons;
+    }));
+    if (/^a\d$/.test(slot)) {
+      const i = +slot[1], pool = b.role === 'k' ? (game.powers[b.char] || { addons: [] }).addons : game.addons.filter(a => a.t === b.item.t);
+      const other = b.addons[1 - i];
+      return openList('Choose an add-on', pool.map(x => ({ ...x, kind: 'addon' })), b.addons[i] && b.addons[i].id, x => set(() => { b.addons[i] = x; }), { blocked: other ? { [other.id]: 'Already in this build' } : {} });
+    }
+    if (/^p\d$/.test(slot)) {
+      const i = +slot[1], pool = Object.values(game.perks).filter(p => p.r === b.role).sort((x, y) => x.n.localeCompare(y.n)), blocked = {};
+      b.perks.forEach((p, j) => { if (p && j !== i) blocked[p.id] = 'Already in this build'; });
+      return openList('Choose a perk', pool.map(x => ({ ...x, kind: 'perk' })), b.perks[i] && b.perks[i].id, x => set(() => { b.perks[i] = x; }), { blocked });
+    }
+  }
+  $('#roll').onclick = roll;
+  $('#bRole').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.r !== bRole) { bRole = b.dataset.r; build = null; Object.keys(chosen).forEach(k => delete chosen[k]); $('#build').dataset.key = ''; roll(); } });
+  $('#build').addEventListener('click', e => {
+    const l = e.target.closest('[data-lock]'); if (l) { e.stopPropagation(); chosen[l.dataset.lock] = !chosen[l.dataset.lock]; $('#build').dataset.key = ''; render(); return; }
+    const s2 = e.target.closest('[data-slot]'); if (s2) chooseSlot(s2.dataset.slot);
+  });
+  $('#build').addEventListener('keydown', e => { const s2 = e.target.closest('[data-slot]'); if (s2 && (e.key === 'Enter')) { e.preventDefault(); chooseSlot(s2.dataset.slot); } });
+  $('#bClear').onclick = () => { Object.keys(chosen).forEach(k => delete chosen[k]); $('#build').dataset.key = ''; render(); toast('Everything is random again'); };
+  addEventListener('keydown', e => { if (view === 'builds' && $('#picker').hidden && (e.key === ' ' || e.key === 'r') && !/INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); roll(); } });
+
+  /* ---------- Shrine of Secrets ---------- */
+  function left(ms) { if (ms <= 0) return 'changing now'; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return 'changes in ' + (d ? d + 'd ' : '') + (d || h ? h + 'h ' : '') + m + 'm'; }
+  function renderShrine() {
+    const sh = data.shrine;
+    $('#shrineCredit').innerHTML = `From <a href="#" data-ext="https://dbd.tricky.lol/">dbd.tricky.lol</a>, checked daily · icons: <a href="#" data-ext="https://deadbydaylight.wiki.gg/">Dead by Daylight Wiki</a>${data.shrineErr ? ' · ' + esc(data.shrineErr) : ''}`;
+    $('#shrineLeft').textContent = sh ? left(sh.end - Date.now()) : '';
+    const key = sh ? sh.id + ':' + sh.t : 'none'; if ($('#shrineList').dataset.key === key) return; $('#shrineList').dataset.key = key;
+    if (!sh) { $('#shrineList').innerHTML = '<p class="hint">Loading the shrine…</p>'; return; }
+    $('#shrineList').innerHTML = sh.perks.map(p => `<article class="sp${p.r ? ' ' + p.r : ''}"><span class="ic big" data-ic="perk:${esc(p.id)}"><span class="ph">${esc((p.n || '?').slice(0, 1))}</span></span>
+      <div><h4>${esc(p.n)}</h4><p class="who">${p.o ? esc(cname(p.o)) + ' · ' : ''}${p.r === 'k' ? 'Killer' : p.r === 's' ? 'Survivor' : ''} perk</p><div class="desc">${p.d || ''}</div>
+      <p class="cost"><span class="shard" data-ic="ui:shards" title="Iridescent Shards"></span>${(p.shards || 0).toLocaleString()} Iridescent Shards</p></div></article>`).join('');
+    // perk icons plus the game's Iridescent Shards icon, all from the DBD Wiki
+    setIcons(sh.perks.map(p => ({ key: 'perk:' + p.id, img: p.img, name: p.n })).concat([{ key: 'ui:shards', img: 'iconCurrency_iridescentShards', name: 'Iridescent Shards' }]), $('#shrineList'));
+  }
+  $('#shrineRefresh').onclick = () => api.refreshShrine();
+  document.addEventListener('click', e => { const a = e.target.closest('[data-ext]'); if (a) { e.preventDefault(); api.openExternal(a.dataset.ext); } });
   $('#welcome').addEventListener('click', e => {
     const b = e.target.closest('[data-w]'); if (!b) return; const r = b.dataset.w || null;
     $('#welcome').hidden = true; gridRole = r;
     setState(s => { s.settings.asked = true; if (r) s.settings.main = { role: r, id: null }; });
     if (r) location.hash = '#theme';
   });
+
+  /* ---------- foldable cards (Hotkeys, For you): remembered, with a smooth open/close ---------- */
+  function renderFolds() {
+    document.querySelectorAll('.fold').forEach(f => { const closed = !!st().settings.collapsed[f.dataset.fold]; f.classList.toggle('closed', closed); f.querySelector('.foldhead').setAttribute('aria-expanded', String(!closed)); });
+  }
+  document.addEventListener('click', e => { const h = e.target.closest('.foldhead'); if (!h) return; const k = h.closest('.fold').dataset.fold; setState(s => { if (s.settings.collapsed[k]) delete s.settings.collapsed[k]; else s.settings.collapsed[k] = true; }); });
 
   /* ---------- update bar ---------- */
   function renderUpdate() {
@@ -263,8 +527,8 @@
     const v = L.overlayModel(data), u = L.uroboros(data, v.o.role === 'auto' ? null : v.o.role), pid = u.on ? 'k28' : v.c;
     const html = L.overlayHTML(data, 'prev', null, { portrait: id => pcache.lg[id] || null });
     if ($('#ovPreview').dataset.html !== html) { $('#ovPreview').dataset.html = html; $('#ovPreview').innerHTML = html; }
-    if (!pcache.lg[pid]) loadPortrait(pid, 'lg').then(x => { if (x && view === 'overlay-setup') render(); });
-    $('#ovRole').value = o.role; $('#ovBest').checked = o.best; $('#ovToday').checked = o.today;
+    for (const id of [pid, v.mode === 'duo' ? v.duo.c : null]) if (id && !pcache.lg[id]) loadPortrait(id, 'lg').then(x => { if (x && view === 'overlay-setup') render(); });
+    $('#ovRole').value = o.role; $('#ovMode').value = o.mode; $('#ovBest').checked = o.best; $('#ovToday').checked = o.today;
     $('#ovUrl').textContent = data.overlay || (data.preview ? 'Desktop app only' : 'Restart Uro');
     $('#ovCopy').disabled = !data.overlay;
   }
@@ -274,8 +538,9 @@
     $('#stAuto').checked = s.steam.auto;
     $('#stInfo').textContent = !info ? '' : info.error ? info.error : `${info.unlocked}/${info.total} adepts · ${ago(info.t)}`;
     $('#stKeyState').textContent = data.hasKey ? 'Saved' : '';
-    $('#shDir').textContent = s.shotDir || 'No folder';
-    $('#shWatch').checked = s.watch; $('#shWatch').disabled = !s.shotDir;
+    for (const [id, k] of [['#ntVideo', 'video'], ['#ntLive', 'live'], ['#ntShrine', 'shrine'], ['#ntUpdate', 'update']]) $(id).checked = s.notify[k];
+    const so = data.social || {};
+    $('#uwStatus').innerHTML = so.live ? `<b class="livedot">Live on Twitch</b> ${esc(so.live.title || '')}` : so.video ? `Latest video: <a href="#" data-ext="${esc(so.video.url)}">${esc(so.video.title)}</a>` : 'Dead by Daylight, Wesker and way too much Uroboros.';
     $('#codeAlerts').checked = s.codeAlerts;
     $('#usageOn').checked = s.usage; $('#usageCard').hidden = !data.usageOn;
   }
@@ -284,46 +549,114 @@
     if (!data) return;
     document.querySelectorAll('main>section').forEach(s => { s.hidden = s.id !== 'v-' + view; });
     document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    $('#kWin').value = String(st().settings.killerWin);
+    $('#kWin').value = String(st().settings.killerWin); $('#dWin').value = String(st().settings.duoWin); $('#sqWin').value = String(st().settings.squadWin);
+    const b = data.backup;
+    $('#lastBackup').innerHTML = b ? `Last backup <b>${esc(when(b.t))}</b> · ${b.count} trials` : (data.matches.length ? 'Not backed up yet.' : 'Nothing to back up yet.');
+    $('#bkDir').textContent = data.backupDir || 'Documents › Uro Backups';
     renderCodeBadge();
-    ({ log: renderLog, adepts: renderAdepts, codes: renderCodes, queues: renderQueues, 'overlay-setup': renderOverlay, connections: renderConnections, theme: renderTheme, data: () => {} })[view]();
+    ({ log: renderLog, streaks: renderStreaks, adepts: renderAdepts, codes: renderCodes, queues: renderQueues, builds: renderBuilds, shrine: renderShrine, 'overlay-setup': renderOverlay, connections: renderConnections, theme: renderTheme, data: () => {} })[view]();
+    renderGreet(); renderFolds();
     const u = applyUroboros(); applyTheme(u.on); maybeWelcome(); renderUpdate();
     const mr = st().settings.main.role;
     $('#v-adepts').classList.toggle('sfirst', mr === 's'); document.body.dataset.main = mr || '';
     const qt = quote(); if ($('#headQuip').textContent !== qt) $('#headQuip').textContent = qt;
   }
-  const VIEWS = ['log', 'adepts', 'codes', 'queues', 'overlay-setup', 'connections', 'theme', 'data'];
+  const VIEWS = ['log', 'streaks', 'adepts', 'codes', 'queues', 'builds', 'shrine', 'overlay-setup', 'connections', 'theme', 'data'];
   function route() { const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : 'log'; render(); }
 
   function logResult(v) {
-    const c = $('#char').value; if (!CH[c]) return;
-    const m = { c, a: st().settings.adeptMode }; if (role === 'k') m.k = v; else m.e = !!v;
+    const c = st().settings.last[role]; if (!CH[c] || CH[c].r !== role) return;
+    const mode = st().settings.mode[role], m = { c, a: mode === 'solo' && st().settings.adeptMode };
+    if (role === 'k' && mode === 'duo') Object.assign(m, { mode: 'duo', k: v, p: st().settings.duo.name, pc: st().settings.duo.c });
+    else if (role === 's' && mode === 'squad') Object.assign(m, { mode: 'squad', n: v, q: st().settings.squad.names });
+    else if (role === 'k') m.k = Math.min(4, v); else m.e = !!v;
     api.addMatch(m);
   }
+
+  /* ---------- character button + picker popup ---------- */
+  function setChar(btn, id) {
+    if (!CH[id]) return;
+    const pic = btn.querySelector('.mp'), name = btn.querySelector('b');
+    name.textContent = cname(id);
+    if (pic.dataset.id !== id) { pic.dataset.id = id; pic.style.backgroundImage = ''; loadPortrait(id, 'sm').then(u => { if (u && pic.dataset.id === id) pic.style.backgroundImage = `url("${u}")`; }); }
+  }
+  let pickFor = null;
+  // opts.only = the ids allowed (2v8 roster); opts.blocked = { id: reason } shown greyed out with the reason on hover
+  function openPicker(r, current, title, done, opts) {
+    pickFor = { r, current, done, only: (opts && opts.only) || null, blocked: (opts && opts.blocked) || {} };
+    $('#pkTitle').textContent = title; $('#pkFind').value = ''; $('#picker').hidden = false;
+    renderPicker(); setTimeout(() => $('#pkFind').focus(), 30);
+  }
+  // the same popup, for perks / items / add-ons: items = [{ id, n, img, kind, o?, ra? }]
+  function openList(title, items, current, done, opts) {
+    pickFor = { list: items, current, done: id => done(items.find(x => x.id === id)), blocked: (opts && opts.blocked) || {} };
+    $('#pkTitle').textContent = title; $('#pkFind').value = ''; $('#picker').hidden = false;
+    renderPicker(); setTimeout(() => $('#pkFind').focus(), 30);
+  }
+  function renderPicker() {
+    if (!pickFor) return;
+    const q = $('#pkFind').value.trim().toLowerCase();
+    if (pickFor.list) {
+      const list = pickFor.list.filter(x => !q || (x.n + ' ' + (x.o ? cname(x.o) : '')).toLowerCase().includes(q)).slice(0, 400);
+      $('#pkGrid').innerHTML = list.map(x => { const why = pickFor.blocked[x.id]; return `<button type="button" class="mc gi ${x.kind}${x.ra ? ' r-' + x.ra : ''}${pickFor.current === x.id ? ' on' : ''}${why ? ' off' : ''}" data-pk="${esc(x.id)}"${why ? ` aria-disabled="true" data-why="${esc(why)}" title="${esc(why)}"` : ''}><span class="ic" data-ic="${esc(x.kind + ':' + x.id)}"><span class="ph">${esc(x.n.slice(0, 1))}</span></span><b>${esc(x.n)}</b>${x.o ? `<small>${esc(cname(x.o))}</small>` : x.ra && RAR[x.ra] ? `<small>${RAR[x.ra]}</small>` : ''}${why ? '<em>In build</em>' : ''}</button>`; }).join('') || '<p class="hint">No match.</p>';
+      const all = list.map(x => ({ key: x.kind + ':' + x.id, img: x.img, name: x.n }));
+      (async () => { for (let i = 0; i < all.length; i += 40) { if (!pickFor) return; await setIcons(all.slice(i, i + 40), $('#pkGrid')); } })();
+      return;
+    }
+    const list = ids(pickFor.r).filter(id => (!pickFor.only || pickFor.only.includes(id)) && (!q || (CH[id].name + ' ' + (CH[id].sub || '')).toLowerCase().includes(q)));
+    $('#pkGrid').innerHTML = list.map(id => { const th = T.theme(id), why = pickFor.blocked[id]; return `<button type="button" class="mc${pickFor.current === id ? ' on' : ''}${why ? ' off' : ''}" data-pk="${id}"${why ? ` aria-disabled="true" data-why="${esc(why)}" title="${esc(why)}"` : ''} style="--c:${th.a};--c2:${th.b}"><span class="mp" data-pid="${id}"></span><b>${esc(CH[id].name.replace(/^The /, ''))}</b><i></i>${why ? '<em>Taken</em>' : ''}</button>`; }).join('') || '<p class="hint">No match.</p>';
+    list.forEach(id => loadPortrait(id, 'sm').then(u => { const el = document.querySelector(`#pkGrid [data-pid="${id}"]`); if (u && el) el.style.backgroundImage = `url("${u}")`; }));
+  }
+  const closePicker = () => { $('#picker').hidden = true; pickFor = null; };
+  $('#pkFind').addEventListener('input', renderPicker);
+  $('#pkClose').onclick = closePicker;
+  $('#picker').addEventListener('click', e => {
+    if (e.target.id === 'picker') return closePicker();
+    const b = e.target.closest('[data-pk]'); if (!b || !pickFor) return;
+    if (b.classList.contains('off')) { toast(b.dataset.why); return; }
+    const done = pickFor.done; closePicker(); done(b.dataset.pk);
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#picker').hidden) closePicker(); if (e.key === 'Enter' && !$('#picker').hidden) { const first = $('#pkGrid [data-pk]:not(.off)'); if (first) first.click(); } });
+  const isDuo = () => role === 'k' && st().settings.mode.k === 'duo';
+  const sameMsg = () => 'In 2v8 the two killers can\'t be the same.';
+  $('#charBtn').onclick = () => {
+    if (isDuo()) return openPicker('k', st().settings.last.k, 'Your 2v8 killer', id => setState(s => { s.settings.last.k = id; }), { only: L.DUO_KILLERS, blocked: { [st().settings.duo.c]: `Your partner is playing ${cname(st().settings.duo.c)}. ` + sameMsg(st().settings.duo.c) } });
+    openPicker(role, st().settings.last[role], role === 'k' ? 'Pick your killer' : 'Pick your survivor', id => setState(s => { s.settings.last[role] = id; }));
+  };
+  $('#duoBtn').onclick = () => openPicker('k', st().settings.duo.c, 'Your partner\'s killer', id => setState(s => { s.settings.duo.c = id; }), { only: L.DUO_KILLERS, blocked: { [st().settings.last.k]: `You're playing ${cname(st().settings.last.k)}. ` + sameMsg(st().settings.last.k) } });
+  $('#mode').addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    setState(s => {
+      s.settings.mode[role] = b.dataset.m;
+      // 2v8 only has some killers: switch to one that's allowed (and not your partner's)
+      if (role === 'k' && b.dataset.m === 'duo' && !L.DUO_KILLERS.includes(s.settings.last.k)) {
+        const was = s.settings.last.k; s.settings.last.k = L.DUO_KILLERS.find(k => k !== s.settings.duo.c);
+        toast(`${cname(was)} isn't in 2v8. Switched to ${cname(s.settings.last.k)}.`);
+      }
+    });
+  });
+  $('#duoName').addEventListener('change', e => setState(s => { s.settings.duo.name = e.target.value; }));
+  $('#squadNames').addEventListener('change', e => setState(s => { s.settings.squad.names = e.target.value; }));
 
   /* ---------- events ---------- */
   let clicks = [];
   $('#mark').onclick = () => {
     const m = $('#mark'); m.classList.remove('flash'); void m.getBoundingClientRect(); m.classList.add('flash'); if (window.uroGlint) window.uroGlint();
-    // easter egg: three quick clicks on the sunglasses swaps your theme for the Wesker look (and back)
-    const now = Date.now(); clicks = clicks.filter(t => now - t < 900).concat(now);
-    if (clicks.length >= 3 && st().settings.main.id && !T.theme(st().settings.main.id).wesker) {
-      clicks = []; weskerEgg = !weskerEgg; gaugeKey = ''; render();
-      toast(weskerEgg ? 'Complete global saturation.' : 'Back to ' + cname(st().settings.main.id));
-    }
+    // easter egg: seven quick clicks (each within 0.7 s of the last) = 7 seconds of Uroboros
+    const now = Date.now(); clicks = (clicks.length && now - clicks[clicks.length - 1] < 700 ? clicks : []).concat(now);
+    if (clicks.length >= 7) { clicks = []; startEgg(); }
   };
   $('#role').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { role = b.dataset.r; mood = null; render(); } });
-  $('#char').addEventListener('change', e => setState(s => { s.settings.last[role] = e.target.value; }));
   $('#res').addEventListener('click', e => { const b = e.target.closest('button'); if (b) logResult(+b.dataset.v); });
   $('#adept').addEventListener('change', e => setState(s => { s.settings.adeptMode = e.target.checked; }));
   $('#undo').onclick = () => api.undo();
   $('#recent').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) api.deleteMatch(+b.dataset.del); });
-  $('#shot').addEventListener('click', e => { if (e.target.id === 'shotX') api.dismissShot(); });
   addEventListener('keydown', e => {
     const a = document.activeElement;
-    if (view !== 'log' || e.ctrlKey || e.metaKey || e.altKey || /SELECT|TEXTAREA/.test(a && a.tagName) || (a && a.tagName === 'INPUT' && a.type !== 'checkbox')) return;
-    const k = e.key.toLowerCase();
-    if (role === 'k' && /^[0-4]$/.test(k)) logResult(+k); else if (role === 's' && k === 'e') logResult(1); else if (role === 's' && k === 'd') logResult(0); else if (k === 'u') api.undo();
+    if (view !== 'log' || !$('#picker').hidden || e.ctrlKey || e.metaKey || e.altKey || /SELECT|TEXTAREA/.test(a && a.tagName) || (a && a.tagName === 'INPUT' && a.type !== 'checkbox')) return;
+    const k = e.key.toLowerCase(), digit = /^(Digit|Numpad)([0-9])$/.exec(e.code || ''), n = digit ? +digit[2] : /^[0-9]$/.test(k) ? +k : -1; // top row or numpad
+    const mode = st().settings.mode[role], max = role === 'k' ? (mode === 'duo' ? 8 : 4) : (mode === 'squad' ? 4 : -1);
+    if (n >= 0 && n <= max) logResult(n); else if (role === 's' && mode === 'solo' && k === 'e') logResult(1); else if (role === 's' && mode === 'solo' && k === 'd') logResult(0); else if (k === 'u') api.undo();
   });
   $('#adeptFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { adeptFilter = b.dataset.f; render(); } });
   $('#v-adepts').addEventListener('click', e => { const b = e.target.closest('[data-ad]'); if (!b) return; const id = b.dataset.ad; setState(s => { if (s.adepts[id]) delete s.adepts[id]; else s.adepts[id] = true; }); });
@@ -343,6 +676,7 @@
   $('#region').onchange = e => setState(s => { s.settings.region = e.target.value; });
   for (const [id, key] of [['#ovBest', 'best'], ['#ovToday', 'today']]) $(id).onchange = e => setState(s => { s.settings.ov[key] = e.target.checked; });
   $('#ovRole').onchange = e => setState(s => { s.settings.ov.role = e.target.value; });
+  $('#ovMode').onchange = e => setState(s => { s.settings.ov.mode = e.target.value; });
   $('#ovCopy').onclick = () => data.overlay && api.copyText(data.overlay).then(() => toast('Copied'));
   $('#stProfile').addEventListener('change', e => setState(s => { s.settings.steam.profile = e.target.value.trim(); }));
   $('#stAuto').onchange = e => setState(s => { s.settings.steam.auto = e.target.checked; });
@@ -354,16 +688,19 @@
   };
   $('#stKeySave').onclick = () => { const k = $('#stKey').value.trim(); if (k) { api.setSteamKey(k); $('#stKey').value = ''; } };
   $('#stKeyDel').onclick = () => api.setSteamKey('');
-  $('#shPick').onclick = () => api.pickFolder();
-  $('#shWatch').onchange = e => setState(s => { s.settings.watch = e.target.checked; });
+  for (const [id, k] of [['#ntVideo', 'video'], ['#ntLive', 'live'], ['#ntShrine', 'shrine'], ['#ntUpdate', 'update']]) $(id).onchange = e => setState(s => { s.settings.notify[k] = e.target.checked; });
   $('#hkOn').onchange = e => setState(s => { s.settings.hotkeys = e.target.checked; });
   $('#codeAlerts').onchange = e => setState(s => { s.settings.codeAlerts = e.target.checked; });
   $('#usageOn').onchange = e => setState(s => { s.settings.usage = e.target.checked; });
   $('#updBtn').onclick = () => api.installUpdate && api.installUpdate();
   $('#kWin').onchange = e => setState(s => { s.settings.killerWin = +e.target.value; });
-  $('#exp').onclick = () => { const txt = JSON.stringify({ app: 'uro', version: 1, matches: data.matches, state: st() }); api.copyText(txt).then(r => { $('#expMsg').textContent = r && r.ok !== false ? 'Copied.' : ''; if (r && r.ok === false) $('#impText').value = txt; }); };
-  $('#showFile').onclick = () => api.showDataFile();
-  $('#imp').onclick = () => { let d; try { d = JSON.parse($('#impText').value); } catch (_) { return toast('Not an Uro backup'); } api.importData(d).then(r => { if (r && r.ok === false) toast(r.error); else $('#impText').value = ''; }); };
+  $('#dWin').onchange = e => setState(s => { s.settings.duoWin = +e.target.value; });
+  $('#sqWin').onchange = e => setState(s => { s.settings.squadWin = +e.target.value; });
+  $('#bkNow').onclick = () => api.backupNow();
+  $('#bkOpen').onclick = () => api.openBackups();
+  $('#bkRestore').onclick = () => api.restoreBackup();
+  const arm = (btn, label, go) => { let armed = false; btn.onclick = () => { if (!armed) { armed = true; btn.textContent = 'Tap again to confirm'; setTimeout(() => { armed = false; btn.textContent = label; }, 4000); return; } armed = false; btn.textContent = label; go(); }; };
+  arm($('#delLogs'), 'Delete logs', () => { mood = null; api.deleteLogs(); });
   let wipeArm = false;
   $('#wipe').onclick = () => {
     if (!wipeArm) { wipeArm = true; $('#wipe').textContent = 'Tap again to confirm'; setTimeout(() => { wipeArm = false; $('#wipe').textContent = 'Delete all data'; }, 4000); return; }
@@ -382,6 +719,5 @@
     if (meta && meta.milestone) { g.classList.remove('dodge'); void g.getBoundingClientRect(); g.classList.add('dodge'); if (window.uroGlint) window.uroGlint(); }
     else if (meta && meta.toast) { g.classList.remove('bump'); void g.getBoundingClientRect(); g.classList.add('bump'); }
   });
-  api.onShot(() => { if (view !== 'log') location.hash = '#log'; });
   api.get().then(d => { data = d; if (d.state.settings.main.role) role = d.state.settings.main.role; route(); });
 })();

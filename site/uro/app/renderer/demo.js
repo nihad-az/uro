@@ -1,5 +1,5 @@
 /* Live demo for urowesk.com: runs the real Uro window in the browser with sample data.
-   ?s=log|codes|queues|adepts|overlay|uro|survivor picks the scene, &still freezes the background. */
+   ?s=log|streaks|squads|duo|custom|codes|queues|adepts|overlay|uro|survivor picks the scene, &still freezes the background. */
 (function () {
   const q = new URLSearchParams(location.search), scene = q.get('s') || 'log';
   if (q.has('still')) window.__uroStill = true;
@@ -8,24 +8,35 @@
   let t = now - 30 * H;
   const k = (c, kills, a) => { t += .8 * H; M.push({ t, r: 'k', c, k: kills, a: !!a }); };
   const s = (c, esc, a) => { t += .8 * H; M.push({ t, r: 's', c, e: !!esc, a: !!a }); };
+  const duo = (c, kills, pc) => { t += .5 * H; M.push({ t, r: 'k', c, mode: 'duo', k: kills, a: false, p: 'Wesk', pc }); };
+  const sq = (c, n, q) => { t += .5 * H; M.push({ t, r: 's', c, mode: 'squad', n, a: false, e: n > 0, q }); };
 
   // a believable evening: some losses earlier, then a hot killer streak
   [['k3', 4], ['k7', 2], ['k12', 3], ['k3', 1], ['k20', 4], ['k22', 3], ['k7', 4], ['k3', 0], ['k12', 4]].forEach(([c, n]) => k(c, n));
   s('s0', true); s('s1', false); s('s4', true); s('s25', true); s('s4', false);
   if (scene === 'uro') { k('k20', 4); k('k3', 1); for (const n of [4, 3, 4, 4, 4]) k('k28', n, n === 4); }
   else if (scene === 'survivor') { k('k20', 4); for (const e of [true, true, false, true, true, true]) s('s4', e); }
+  else if (scene === 'duo') { for (const n of [5, 7, 8, 6, 3, 6, 7, 8]) duo('k20', n, 'k3'); }
+  else if (scene === 'squads') { for (const n of [4, 3, 1, 3, 4]) sq('s4', n, 'Wesk, Ada, Chris'); for (const n of [2, 3]) sq('s4', n, 'Jill, Leon'); for (const n of [3, 4, 3, 4]) sq('s4', n, 'Chris, Ada, Wesk'); }
   else { for (const [c, n] of [['k20', 4], ['k20', 3], ['k3', 4], ['k20', 4], ['k7', 4], ['k20', 3], ['k20', 4]]) k(c, n, c === 'k20' && n === 4 && t > now - 3 * H); }
 
   const shift = now - 20 * 60 * 1000 - t; M.forEach(m => { m.t += shift; }); // the last trial was 20 minutes ago
   const adepts = {}; ['k0', 'k2', 'k3', 'k7', 'k11', 'k17', 'k21', 's0', 's1', 's2', 's3', 's4', 's9', 's25', 's26'].forEach(id => { adepts[id] = true; });
   const state = {
-    settings: { killerWin: 3, last: { k: scene === 'uro' ? 'k28' : 'k20', s: 's4' }, region: 'eu-central-1', asked: true,
-      main: scene === 'survivor' ? { role: 's', id: 's4' } : { role: null, id: null } },
+    settings: { killerWin: 3, last: { k: scene === 'uro' ? 'k28' : 'k20', s: 's4' }, region: 'eu-central-1', asked: true, name: 'UroWesk', nameAsked: true,
+      main: scene === 'survivor' ? { role: 's', id: 's4' } : scene === 'custom' ? { role: 'k', id: 'k20' } : { role: null, id: null },
+      mode: { k: scene === 'duo' ? 'duo' : 'solo', s: scene === 'squads' ? 'squad' : 'solo' },
+      duo: { name: 'Wesk', c: 'k3' }, squad: { names: 'Wesk, Ada, Chris' },
+      custom: scene === 'custom' ? { on: true, a: '#2fb6a8', b: '#e8c35a', bg: 'k', font: 'tw', cursor: 'w' } : undefined,
+      collapsed: { foryou: true } },
+    // streaks brought in from before Uro (the Streaks tab)
+    imported: { k20: { cur: 14, best: 31, t: 0 }, k3: { cur: 2, best: 18, t: 0 }, k12: { cur: 0, best: 9, t: 0 } },
     adepts, steamInfo: { unlocked: 15, total: 100, t: now - 40 * 60 * 1000 }, redeemed: { 'SAMPLE-SPIKE': true }
   };
   window.__uroPreviewSeed = { matches: M, state };
 
-  const view = { log: 'log', uro: 'log', survivor: 'log', codes: 'codes', queues: 'queues', adepts: 'adepts', overlay: 'overlay-setup' }[scene] || 'log';
+  const view = { log: 'log', uro: 'log', survivor: 'log', duo: 'log', custom: 'log', streaks: 'streaks', squads: 'streaks', codes: 'codes', queues: 'queues', adepts: 'adepts', overlay: 'overlay-setup' }[scene] || 'log';
   history.replaceState(null, '', location.pathname + location.search + '#' + view);
+  if (scene === 'squads') addEventListener('load', () => setTimeout(() => { const b = document.querySelector('#skRole [data-r=q]'); if (b) b.click(); }, 400));
   if (scene === 'codes') addEventListener('load', () => setTimeout(() => { const b = document.querySelector('#codeList .lidbtn'); if (b) b.click(); }, 500));
 })();

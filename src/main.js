@@ -1,15 +1,23 @@
-/* Uro main process: window, local data, Steam sync, screenshot watcher, global hotkeys, OBS overlay server. */
-const { app, BrowserWindow, ipcMain, globalShortcut, Notification, dialog, shell, clipboard } = require('electron');
+/* Uro main process: window, local data, Steam sync, global hotkeys, OBS overlay server, feeds and notifications. */
+const { app, BrowserWindow, ipcMain, globalShortcut, Notification, dialog, shell, clipboard, powerMonitor, net } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { Store, normalize } = require('./store');
 const { syncSteam } = require('./steam');
 const { startServer } = require('./server');
-const { Watcher } = require('./watcher');
 const feeds = require('./feeds');
 const { Portraits } = require('./portraits');
 const updater = require('./updater');
 const usage = require('./usage');
 const CFG = require('./config');
+const backups = require('./backups');
+const { Dbd, randomBuild, SOURCE: DBD_SOURCE } = require('./dbd');
+const { Icons } = require('./icons');
+const { Social } = require('./social');
+// Chromium's network stack (like a browser) when Electron offers it; plain fetch otherwise
+const webFetch = (url, opts) => (net && net.fetch ? net.fetch(url, opts) : fetch(url, opts));
+const DAY = 24 * 60 * 60 * 1000;
+let social = null, dbd = null, icons = null, shrineErr = null, backupDir = '';
 const L = require('./shared/logic');
 const R = require('./shared/roster');
 
@@ -17,29 +25,29 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 app.setAppUserModelId('com.urowesk.uro');
 
 let portraits = null, updates = null, updateState = null;
-let win = null, store = null, server = null, watcher = null, steamTimer = null, pendingShot = null;
+let win = null, store = null, server = null, steamTimer = null;
 let hotkeyErrors = [], steamBusy = false, feedTimers = [];
-const SHOT_WINDOW = 10 * 60 * 1000; // a screenshot attaches to a match logged within 10 minutes
 
 const publicData = () => ({ matches: store.data.matches, state: store.data.state });
 function appData() {
-  return { ...publicData(), feeds: { codes: store.data.feeds.codes, queues: store.data.feeds.queues, sources: feeds.SOURCES, regions: feeds.REGIONS }, hasKey: !!store.data.secret.steamKey, overlay: server ? server.url : null, watching: !!(watcher && watcher.active), hotkeyErrors, pendingShot, dataFile: store.file, version: app.getVersion(), update: updateState, usageOn: !!CFG.statsApi };
+  return { ...publicData(), feeds: { codes: store.data.feeds.codes, queues: store.data.feeds.queues, sources: feeds.SOURCES, regions: feeds.REGIONS }, hasKey: !!store.data.secret.steamKey, overlay: server ? server.url : null, hotkeyErrors, dataFile: store.file, social: store.data.social ? { video: store.data.social.video, live: store.data.social.live } : null, backup: store.data.backup, backupDir, shrine: store.data.shrine, shrineErr, dbdSource: DBD_SOURCE, version: app.getVersion(), update: updateState, usageOn: !!CFG.statsApi };
 }
 function broadcast(meta) {
   if (win && !win.isDestroyed()) win.webContents.send('uro:data', appData(), meta || null);
   if (server) server.push(publicData());
 }
-function notify(body) {
-  if (Notification.isSupported()) new Notification({ title: 'Uro', body, silent: true }).show();
+function notify(body, title, url) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: title || 'Uro', body, silent: !url });
+  if (url) n.on('click', () => shell.openExternal(url)); // opens the video / stream
+  n.show();
 }
 
 function addMatch(input) {
   const c = R.CH[input && input.c];
   if (!c) return { ok: false, error: 'Unknown character.' };
-  const shot = pendingShot && Date.now() - pendingShot.t < SHOT_WINDOW ? pendingShot.path : undefined;
-  const res = L.applyAdd(store.data, { c: c.id, a: !!input.a, k: input.k, e: input.e, shot });
+  const res = L.applyAdd(store.data, { c: c.id, a: !!input.a, k: input.k, e: input.e, mode: input.mode, n: input.n, p: input.p, pc: input.pc, q: input.q });
   if (!res) return { ok: false, error: 'Couldn\'t log that match.' };
-  if (shot) pendingShot = null;
   store.save();
   broadcast({ toast: res.toast, milestone: res.milestone });
   return { ok: true, toast: res.toast };
@@ -51,32 +59,26 @@ function registerHotkeys() {
   hotkeyErrors = [];
   if (!store.data.state.settings.hotkeys) return;
   const st = () => store.data.state.settings;
-  const keys = {
-    '0': () => ({ c: st().last.k, k: 0 }), '1': () => ({ c: st().last.k, k: 1 }), '2': () => ({ c: st().last.k, k: 2 }),
-    '3': () => ({ c: st().last.k, k: 3 }), '4': () => ({ c: st().last.k, k: 4 }),
-    E: () => ({ c: st().last.s, e: true }), D: () => ({ c: st().last.s, e: false })
+  // Ctrl+Alt+0-4 (top row or numpad) = kills; 5-8 too when you're in 2v8 duo mode.
+  // Ctrl+Alt+E / D = escaped / died; in squad mode Ctrl+Alt+Shift+0-4 = how many of the squad escaped.
+  const killer = k => () => {
+    if (st().mode.k === 'duo') return { c: st().last.k, k, mode: 'duo', p: st().duo.name, pc: st().duo.c };
+    return k <= 4 ? { c: st().last.k, k } : null;
   };
+  const keys = {};
+  for (let k = 0; k <= 8; k++) { keys[String(k)] = killer(k); keys['num' + k] = killer(k); }
+  keys.E = () => ({ c: st().last.s, e: true }); keys.D = () => ({ c: st().last.s, e: false });
+  for (let n = 0; n <= 4; n++) for (const key of ['Shift+' + n, 'Shift+num' + n]) keys[key] = () => ({ c: st().last.s, mode: 'squad', n, q: st().squad.names });
   for (const [k, make] of Object.entries(keys)) {
     const acc = 'CommandOrControl+Alt+' + k;
-    const ok = globalShortcut.register(acc, () => { const r = addMatch({ ...make(), a: st().adeptMode }); if (r.ok) notify(r.toast); });
-    if (!ok) hotkeyErrors.push(acc);
+    const ok = globalShortcut.register(acc, () => { const m = make(); if (!m) return; const r = addMatch({ ...m, a: st().adeptMode }); if (r.ok) notify(r.toast); });
+    if (!ok && !/num|Shift|[5-8]/.test(k)) hotkeyErrors.push(acc); // only report the main keys
   }
   const reg = (acc, fn) => { if (!globalShortcut.register(acc, fn)) hotkeyErrors.push(acc); };
   reg('CommandOrControl+Alt+U', () => { const m = store.data.matches.pop(); if (m) { store.save(); broadcast({ toast: 'Last trial removed' }); notify('Last trial removed'); } });
   reg('CommandOrControl+Alt+A', () => { st().adeptMode = !st().adeptMode; store.save(); broadcast({ toast: 'Adept mode ' + (st().adeptMode ? 'on' : 'off') }); notify('Adept mode ' + (st().adeptMode ? 'on' : 'off')); });
 }
 
-/* ---- screenshots ---- */
-function applyWatcher() {
-  const s = store.data.state.settings;
-  if (s.watch && s.shotDir) { if (!watcher.active || watcher.dir !== s.shotDir) watcher.start(s.shotDir); }
-  else watcher.stop();
-}
-function onShot(file) {
-  pendingShot = { path: file, t: Date.now() };
-  if (win && !win.isDestroyed()) { win.webContents.send('uro:shot', pendingShot); win.flashFrame(true); }
-  notify('Scoreboard screenshot saved. Log the result with your hotkey or in Uro.');
-}
 
 /* ---- Steam ---- */
 async function runSteamSync(quiet) {
@@ -137,7 +139,7 @@ function startFeeds() {
   feedTimers.push(setInterval(refreshStaleFeeds, 5 * 60 * 1000));
 }
 
-function applySettings() { registerHotkeys(); applyWatcher(); applySteamTimer(); }
+function applySettings() { registerHotkeys(); applySteamTimer(); }
 
 /* ---- IPC from the app window ---- */
 function handlers() {
@@ -148,14 +150,6 @@ function handlers() {
   ipcMain.handle('uro:setState', (_e, s) => { const keep = store.data.state; store.data.state = { ...L.normState(s), steamInfo: keep.steamInfo }; store.save(); applySettings(); broadcast(); return { ok: true }; });
   ipcMain.handle('uro:setSteamKey', (_e, k) => { store.data.secret.steamKey = String(k || '').trim().slice(0, 64); store.save(); broadcast({ toast: k ? 'Steam key saved on this PC' : 'Steam key removed' }); return { ok: true }; });
   ipcMain.handle('uro:steamSync', () => runSteamSync(false));
-  ipcMain.handle('uro:pickFolder', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Choose your DBD screenshot folder', properties: ['openDirectory'] });
-    if (r.canceled || !r.filePaths[0]) return { ok: false };
-    const s = store.data.state.settings; s.shotDir = r.filePaths[0]; s.watch = true;
-    store.save(); applyWatcher(); broadcast({ toast: watcher.active ? 'Watching for screenshots' : 'Couldn\'t watch that folder' });
-    return { ok: watcher.active };
-  });
-  ipcMain.handle('uro:dismissShot', () => { pendingShot = null; broadcast(); return { ok: true }; });
   ipcMain.handle('uro:copyText', (_e, s) => { clipboard.writeText(String(s || '').slice(0, 5e6)); return { ok: true }; });
   ipcMain.handle('uro:openExternal', (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); return { ok: true }; });
   ipcMain.handle('uro:showDataFile', () => { shell.showItemInFolder(store.file); return { ok: true }; });
@@ -171,7 +165,63 @@ function handlers() {
   });
   ipcMain.handle('uro:portrait', (_e, id, size) => portraits.get(String(id), size === 'sm' ? 'sm' : 'lg'));
   ipcMain.handle('uro:refreshFeeds', async () => { await Promise.all([refreshCodes(true), refreshQueues(true)]); return { ok: true }; });
-  ipcMain.handle('uro:wipe', () => { store.data = normalize({ secret: store.data.secret, feeds: store.data.feeds, installId: store.data.installId }); store.save(); applySettings(); broadcast({ toast: 'Records cleared' }); /* keeps the cached codes and queues */ return { ok: true }; });
+  ipcMain.handle('uro:deleteLogs', () => {
+    if (store.data.matches.length) makeBackup('before delete');
+    store.data.matches = []; store.save(); broadcast({ toast: 'Logs deleted · a backup was saved first' }); return { ok: true };
+  });
+  ipcMain.handle('uro:backupNow', () => { const r = makeBackup('manual'); broadcast(r.ok ? { toast: 'Backed up ' + r.count + ' trials' } : { toast: r.error }); return r; });
+  ipcMain.handle('uro:openBackups', () => { fs.mkdirSync(backupDir, { recursive: true }); shell.openPath(backupDir); return { ok: true }; });
+  ipcMain.handle('uro:restoreBackup', async () => {
+    const pick = await dialog.showOpenDialog(win, { title: 'Restore logs from a backup', defaultPath: backupDir, properties: ['openFile'], filters: [{ name: 'Uro backups', extensions: ['json'] }] });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false };
+    try {
+      const ms = backups.read(pick.filePaths[0]).map(L.cleanMatch).filter(Boolean).sort((a, b) => a.t - b.t);
+      if (store.data.matches.length) makeBackup('before restore');
+      store.data.matches = ms; store.save(); broadcast({ toast: 'Restored ' + ms.length + ' trials' }); return { ok: true, count: ms.length };
+    } catch (e) { broadcast({ toast: e.message }); return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('uro:gameData', async () => {
+    try { const d = await dbd.load(); return { ok: true, data: d.data, error: d.error || null }; }
+    catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('uro:randomBuild', async (_e, role, locks) => {
+    try { const d = await dbd.load(); return { ok: true, build: randomBuild(d.data, role === 's' ? 's' : 'k', locks || {}), error: d.error || null }; }
+    catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('uro:icons', (_e, list) => icons.get((Array.isArray(list) ? list : []).slice(0, 60).filter(x => x && typeof x.key === 'string').map(x => ({ key: x.key.slice(0, 120), img: String(x.img || '').slice(0, 200), name: String(x.name || '').slice(0, 120) }))));
+  ipcMain.handle('uro:refreshShrine', () => checkShrine(true));
+  ipcMain.handle('uro:wipe', () => { if (store.data.matches.length) makeBackup('before delete'); store.data = normalize({ secret: store.data.secret, feeds: store.data.feeds, installId: store.data.installId, shrine: store.data.shrine }); store.save(); applySettings(); broadcast({ toast: 'All data deleted · your logs were backed up first' }); /* keeps the cached codes and queues */ return { ok: true }; });
+}
+
+/* ---- log backups (Documents › Uro Backups) ---- */
+function makeBackup(why) {
+  try { const b = backups.write(backupDir, store.data.matches, app.getVersion(), Date.now(), store.data.state); store.data.backup = b; store.save(); return { ok: true, ...b, why }; }
+  catch (e) { return { ok: false, error: 'Couldn\'t save the backup: ' + e.message }; }
+}
+function autoBackup() {
+  const b = store.data.backup;
+  if (store.data.matches.length && (!b || Date.now() - b.t > DAY || b.count !== store.data.matches.length && Date.now() - b.t > DAY / 4)) { makeBackup('daily'); broadcast(); }
+}
+
+/* ---- Shrine of Secrets: checked daily and right after it's due to change; a notification when it does ---- */
+let shrineTimer = null;
+async function checkShrine(manual) {
+  try {
+    const s = await dbd.shrine(), old = store.data.shrine;
+    store.data.shrine = s; shrineErr = null; store.save();
+    if (old && old.id !== s.id && store.data.state.settings.notify.shrine) notify('New Shrine of Secrets: ' + s.perks.map(p => p.n).join(', '));
+    clearTimeout(shrineTimer);
+    const wait = s.end + 5 * 60 * 1000 - Date.now(); // right after the reset
+    if (wait > 0 && wait < 8 * DAY) shrineTimer = setTimeout(() => checkShrine(false), wait);
+    broadcast(manual ? { toast: 'Shrine updated' } : null);
+    return { ok: true };
+  } catch (e) { shrineErr = e.message; broadcast(manual ? { toast: e.message } : null); return { ok: false, error: e.message }; }
+}
+
+/* ---- "today" rolls over at midnight on this computer's clock, and after the PC wakes up ---- */
+function atMidnight() {
+  const n = new Date(), next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 2);
+  setTimeout(() => { broadcast(); atMidnight(); }, next - n);
 }
 
 function createWindow() {
@@ -191,23 +241,32 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(async () => {
   store = new Store(app.getPath('userData'));
   portraits = new Portraits(path.join(app.getPath('userData'), 'portraits'));
-  watcher = new Watcher(onShot);
+  dbd = new Dbd(path.join(app.getPath('userData'), 'game-data'), webFetch);
+  icons = new Icons(path.join(app.getPath('userData'), 'icons'), webFetch);
+  backupDir = path.join(app.getPath('documents'), 'Uro Backups');
   try { server = await startServer({ getData: publicData, portrait: id => portraits.buffer(id, 'lg'), root: __dirname }); }
   catch (e) { server = null; }
   handlers();
   applySettings();
   createWindow();
   startFeeds();
+  atMidnight();
+  social = new Social({ fetchImpl: webFetch, state: store.data.social, enabled: () => store.data.state.settings.notify,
+    onChange: x => { store.data.social = { video: x.video, live: x.live, seenVideo: x.seenVideo }; store.save(); broadcast(); },
+    notify: (title, body, url) => notify(body, title, url) }).start();
+  powerMonitor.on('resume', () => { broadcast(); autoBackup(); });
+  setTimeout(autoBackup, 20000); feedTimers.push(setInterval(autoBackup, 60 * 60 * 1000));
+  setTimeout(() => checkShrine(false), 8000); feedTimers.push(setInterval(() => checkShrine(false), DAY));
   // updates from GitHub releases, and the anonymous daily ping for the player count
   updates = updater.start({ app, repo: CFG.repo, downloadPage: CFG.downloadPage, onState: st => {
     const was = updateState && updateState.state; updateState = { ...(updateState || {}), ...st };
     broadcast(st.state === 'ready' && was !== 'ready' ? { toast: `Uro ${updateState.version} is ready. Restart to update.` } : null);
-    if (st.state === 'ready' && was !== 'ready') notify(`Uro ${updateState.version} downloaded. It installs when you restart Uro.`);
+    if (st.state === 'ready' && was !== 'ready' && store.data.state.settings.notify.update) notify(`Uro ${updateState.version} downloaded. It installs when you restart Uro.`);
   } });
   usage.start({ api: CFG.statsApi, getId: () => store.data.installId, enabled: () => store.data.state.settings.usage, version: app.getVersion(), platform: process.platform });
   if (store.data.state.settings.steam.auto && store.data.state.settings.steam.profile) setTimeout(() => runSteamSync(true), 4000);
 });
 
 app.on('before-quit', () => { try { store && store.flush(); } catch (_) { /* nothing to save */ } });
-app.on('will-quit', () => { feedTimers.forEach(clearInterval); if (updates) updates.stop(); globalShortcut.unregisterAll(); if (server) server.close(); if (watcher) watcher.stop(); });
+app.on('will-quit', () => { feedTimers.forEach(clearInterval); if (social) social.stop(); if (updates) updates.stop(); globalShortcut.unregisterAll(); if (server) server.close(); });
 app.on('window-all-closed', () => app.quit());

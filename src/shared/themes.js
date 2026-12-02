@@ -36,7 +36,9 @@
   /* Full palette for a character id (or the Wesker default). */
   function theme(id) {
     const m = /^([ks])(\d+)$/.exec(String(id || '')); const row = m ? (m[1] === 'k' ? K : S)[+m[2]] : null;
-    const base = row ? { id, wesker: false, role: m[1], a: row[0], b: row[1] } : { ...WESKER, role: m ? m[1] : null };
+    return build(row ? { id, wesker: false, role: m[1], a: row[0], b: row[1] } : { ...WESKER, role: m ? m[1] : null });
+  }
+  function build(base) {
     const a = base.a, b = base.b;
     return { ...base,
       a2: mix(a, '#ffffff', .22), aDeep: mix(a, '#000000', .45), aDark: mix(a, '#000000', .7),
@@ -44,13 +46,19 @@
       // liquid gradient stops for the streak ring
       liq: [mix(a, '#000000', .45), mix(a, '#000000', .08), mix(a, '#ffffff', .25), mix(a, '#000000', .08), mix(a, '#000000', .45)] };
   }
-  /* The theme in force: the player's main, unless nothing is picked or the Wesker easter egg is on. */
+  /* The theme in force: a custom theme if one is on, else the player's main; Wesker when neither (or the easter egg).
+     Every palette says which background (bg: 'k' veins, 's' fog and embers), font ('tw' typewriter, 'dbd' DBD site)
+     and cursor ('w' Wesker, 'k' blade, 's' rounded) goes with it. */
   function active(settings, opts) {
+    if (opts && opts.wesker) return { ...theme(null), bg: 'k', font: 'tw', cursor: 'w' };
+    const c = settings && settings.custom;
+    if (c && c.on) return { ...build({ id: 'custom', wesker: false, custom: true, role: c.bg, a: c.a, b: c.b }), bg: c.bg, font: c.font, cursor: c.cursor };
     const m = settings && settings.main;
-    if (!m || !m.id || (opts && opts.wesker)) return theme(null);
-    return theme(m.id);
+    if (!m || !m.id) return { ...theme(null), bg: 'k', font: 'tw', cursor: 'w' };
+    const t = theme(m.id);
+    return t.wesker ? { ...t, bg: 'k', font: 'tw', cursor: 'w' } : { ...t, bg: t.role, font: 'dbd', cursor: t.role };
   }
 
-  const T = { theme, active, mix, lum, K, S };
+  const T = { theme, build, active, mix, lum, K, S };
   if (typeof module === 'object' && module.exports) module.exports = T; else root.UroThemes = T;
 })(typeof self !== 'undefined' ? self : this);

@@ -4,8 +4,8 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-REPO = "UroWesk/uro"                    # GitHub owner/repo with Uro's releases
-SITE_ORIGIN = "https://urowesk.com"     # only your site may read /stats from a browser
+REPO = "nihad-az/uro"                    # GitHub owner/repo with Uro's releases
+SITE_ORIGIN = "*"                       # who may read /stats from a browser; set to "https://urowesk.com" once you have the domain
 
 [[d1_databases]]
 binding = "DB"

@@ -91,6 +91,22 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.deepStrictEqual(L.suggest({ matches: [], state: L.normState({}) }, feeds), []);
   });
 
+  await t('per-character streaks, with a record and current streak brought in from before Uro', () => {
+    const d = { matches: [], state: L.normState({ imported: { k20: { cur: 12, best: 30, t: 100 }, s4: { cur: 0, best: 0 }, nope: { cur: 3 } } }) };
+    assert.deepStrictEqual(Object.keys(d.state.imported), ['k20'], 'empty and unknown entries dropped');
+    assert.strictEqual(L.charStreak(d, 'k20').cur, 12);
+    L.applyAdd(d, { c: 'k20', k: 4 }, 200); const r = L.applyAdd(d, { c: 'k20', k: 3 }, 300);
+    assert.strictEqual(r.streak, 14, 'keeps counting from the imported streak'); assert.ok(/streak 14/.test(r.toast));
+    L.applyAdd(d, { c: 'k3', k: 1 }, 350); // another killer's loss doesn't touch the Blight streak
+    assert.strictEqual(L.charStreak(d, 'k20').cur, 14);
+    L.applyAdd(d, { c: 'k20', k: 0 }, 400); assert.strictEqual(L.charStreak(d, 'k20').cur, 0); assert.strictEqual(L.charStreak(d, 'k20').best, 30);
+    L.applyAdd(d, { c: 'k20', k: 4 }, 500); assert.strictEqual(L.charStreak(d, 'k20').cur, 1);
+    const big = { matches: [], state: L.normState({ imported: { k3: { cur: 29, best: 25, t: 0 } } }) };
+    assert.strictEqual(big.state.imported.k3.best, 29, 'a record is never lower than the current streak');
+    L.applyAdd(big, { c: 'k3', k: 4 }, 10); assert.strictEqual(L.charStreak(big, 'k3').best, 30);
+    big.state.settings.last.k = 'k3'; assert.ok(L.overlayHTML(big, 'x').includes('The Nurse streak'));
+  });
+
   console.log('steam');
   await t('profile links', () => {
     assert.deepStrictEqual(steam.parseProfile('https://steamcommunity.com/id/UroWesk/'), { vanity: 'UroWesk' });
@@ -201,6 +217,158 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     try { require('node:sqlite'); } catch (_) { console.log('  skip stats worker test (needs Node 22.5 or newer for node:sqlite)'); return 'skip'; }
     const out = require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'worker.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     assert.ok(out.includes('ok'));
+  });
+
+  console.log('modes, backups, builds, shrine, icons');
+  await t('2v8 duo and squad streaks are separate from solo, with their own win rules', () => {
+    const d = { matches: [], state: L.normState({ settings: { duoWin: 6, squadWin: 3, name: 'Nihad', duo: { name: 'Uro', c: 'k3' }, squad: { names: 'A, B, C' } } }) };
+    L.applyAdd(d, { c: 'k0', k: 4 }, 1);
+    let r = L.applyAdd(d, { c: 'k0', k: 7, mode: 'duo', p: 'Uro', pc: 'k3' }, 2); assert.strictEqual(r.streak, 1); assert.ok(/duo streak 1/.test(r.toast));
+    L.applyAdd(d, { c: 'k0', k: 5, mode: 'duo' }, 3); // 5 < 6: duo streak resets
+    assert.strictEqual(L.run(L.stream(d.matches, 'k', 'duo'), d.state).cur, 0);
+    assert.strictEqual(L.run(L.stream(d.matches, 'k', 'solo'), d.state).cur, 1, 'solo streak untouched');
+    assert.strictEqual(L.cleanMatch({ t: 1, c: 'k0', k: 12, mode: 'duo' }).k, 8);
+    assert.strictEqual(L.cleanMatch({ t: 1, c: 'k0', k: 6 }).k, 4, 'solo kills cap at 4');
+    r = L.applyAdd(d, { c: 's4', mode: 'squad', n: 3, q: 'A, B, C' }, 4); assert.ok(/squad 3\/4 escaped/.test(r.toast)); assert.strictEqual(r.streak, 1);
+    const ov = L.overlayHTML(d, 'x'); assert.ok(ov.includes('Squad escape streak') && ov.includes('Nihad · A · B · C'));
+    d.state.settings.ov.mode = 'duo'; const ov2 = L.overlayHTML(d, 'x', null, { portrait: id => '/portrait/' + id });
+    assert.ok(ov2.includes('2v8 duo streak') && ov2.includes('Nihad &amp; Uro') && ov2.includes('/portrait/k3'));
+    assert.ok(!L.cleanMatch({ t: 1, c: 's4', mode: 'duo', k: 3 }).mode, 'duo is killer only');
+    assert.strictEqual(L.normState({}).settings.squadWin, 3, 'squad: 3 or 4 out is a win, like a 3K / 4K');
+    assert.strictEqual(L.normState({ settings: { squadWin: 4 } }).settings.squadWin, 3, '0.9 default moves to 3 once');
+    assert.strictEqual(L.normState({ settings: { squadWin: 4, rulesV: 1 } }).settings.squadWin, 4, 'a later choice is kept');
+    assert.strictEqual(L.cleanMatch({ t: 1, c: 'k0', k: 6, mode: 'duo', a: true }).a, false, 'no adepts in 2v8');
+    assert.ok(L.DUO_KILLERS.length === 16 && L.DUO_KILLERS.includes('k28') && !L.DUO_KILLERS.includes('k13'), '2v8 roster');
+    const dup = L.normState({ settings: { last: { k: 'k3' }, duo: { c: 'k3' } } }); assert.notStrictEqual(dup.settings.duo.c, 'k3', 'never the same killer twice');
+    assert.strictEqual(L.normState({ settings: { duo: { c: 'k13' } } }).settings.duo.c, 'k1', 'partner must be a 2v8 killer');
+  });
+  await t('each squad keeps its own streak (same names in any order or case)', () => {
+    const d = { matches: [], state: L.normState({}) }; let t0 = 1e12; const add = (n, q) => L.applyAdd(d, { c: 's1', mode: 'squad', n, q }, t0 += 1e6);
+    add(4, 'Meg, Kate, Ace'); add(3, 'ace,  KATE ,meg'); const r = add(0, 'Uro, Wesk'); assert.strictEqual(r.streak, 0);
+    assert.strictEqual(add(4, 'Kate & Meg / Ace').streak, 3, 'a loss with another squad leaves this one alone');
+    assert.strictEqual(L.squadKey('Meg and Kate'), 'kate, meg'); assert.strictEqual(L.squadKey('Andy, Brandon'), 'andy, brandon');
+    const q = L.squads(d).sort((a, b) => b.trials - a.trials);
+    assert.deepStrictEqual(q.map(x => [x.label, x.trials, x.cur, x.best]), [['Kate, Meg, Ace', 3, 3, 3], ['Uro, Wesk', 1, 0, 0]]);
+    d.state.settings.ov.mode = 'squad'; d.state.settings.squad.names = 'uro,wesk'; assert.strictEqual(L.overlayModel(d).s.cur, 0);
+    d.state.settings.squad.names = 'Ace, Meg, Kate'; assert.strictEqual(L.overlayModel(d).s.cur, 3);
+  });
+  await t('log backups: dated files of trials only, newest 30 kept, readable again', () => {
+    const B = require('../src/backups'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-b-'));
+    const ms = [{ t: 1, r: 'k', c: 'k0', k: 4, a: false }];
+    const b = B.write(dir, ms, '0.9.0', new Date(2026, 11, 2, 17, 40).getTime());
+    assert.ok(b.file.endsWith('Uro logs 2026-12-02 17-40.json')); assert.strictEqual(b.count, 1);
+    const j = JSON.parse(fs.readFileSync(b.file, 'utf8')); assert.deepStrictEqual(Object.keys(j), ['app', 'kind', 'version', 'created', 'count', 'matches']);
+    assert.deepStrictEqual(B.read(b.file), ms);
+    for (let i = 0; i < 35; i++) B.write(dir, ms, '0.9.0', new Date(2026, 0, 1 + i).getTime());
+    assert.strictEqual(B.list(dir).length, 30);
+    fs.writeFileSync(path.join(dir, 'x.json'), '{"nope":1}'); assert.throws(() => B.read(path.join(dir, 'x.json')), /no Uro logs/);
+    assert.strictEqual(fs.readdirSync(dir).filter(f => f.endsWith('.xlsx')).length, 30, 'spreadsheets are pruned with their JSON');
+  });
+  await t('backup spreadsheet: Summary with every character, Killers, Survivors, Squads, All trials, a real .xlsx', () => {
+    const B = require('../src/backups'), zlib = require('zlib'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-x-'));
+    const d = { matches: [], state: L.normState({ imported: { k20: { cur: 12, best: 30, t: 0 } }, adepts: { k3: true } }) }; let t0 = 1e12;
+    for (const [c, k] of [['k20', 4], ['k20', 3], ['k3', 1]]) L.applyAdd(d, { c, k }, t0 += 1e6);
+    L.applyAdd(d, { c: 'k20', k: 7, mode: 'duo', p: 'Uro', pc: 'k3' }, t0 += 1e6);
+    const b = B.write(dir, d.matches, '0.11.0', new Date(2026, 11, 2, 17, 40).getTime(), d.state);
+    assert.ok(b.xlsx.endsWith('Uro logs 2026-12-02 17-40.xlsx'));
+    const buf = fs.readFileSync(b.xlsx), files = {}; let i = 0;
+    while (buf.readUInt32LE(i) === 0x04034b50) { // local file headers
+      const m = buf.readUInt16LE(i + 8), n = buf.readUInt32LE(i + 18), fl = buf.readUInt16LE(i + 26), xl = buf.readUInt16LE(i + 28);
+      const name = buf.slice(i + 30, i + 30 + fl).toString(), raw = buf.slice(i + 30 + fl + xl, i + 30 + fl + xl + n);
+      files[name] = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString(); i += 30 + fl + xl + n;
+    }
+    for (const f of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet4.xml']) assert.ok(files[f], f);
+    assert.deepStrictEqual([...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(x => x[1]), ['Summary', 'Killers', 'Survivors', 'Squads', 'All trials']);
+    const S = B.sheets(d, '0.11.0', Date.now()), K = S[1].rows;
+    assert.deepStrictEqual(K[0].slice(0, 8), ['The Blight', 2, 2, 0, { v: 1, s: 'pct' }, 14, 30, 30], 'brought-in streak carries on');
+    assert.strictEqual(K.find(r => r[0] === 'The Nurse')[8], true);
+    assert.strictEqual(S[2].rows.length, 55); assert.strictEqual(S[4].rows.length, 4);
+    const names = S[0].rows.map(r => r[0]).filter(x => typeof x === 'string');
+    for (const id of R.ids('k').concat(R.ids('s'))) assert.ok(names.includes(R.CH[id].name), 'Summary lists ' + R.CH[id].name);
+    assert.deepStrictEqual(S[4].rows[0].slice(1, 10), ['Killer', '2v8 duo', 'The Blight', '7/8 kills', true, false, 'Uro', 'The Nurse', '']);
+  });
+  await t('game data: perks with numbers filled in and unsafe HTML removed, random builds, shrine', async () => {
+    const D = require('../src/dbd'), S = require('./samples/dbd');
+    const data = D.shape(S);
+    assert.strictEqual(data.perks.Ace_In_The_Hole.d, 'Items from Chests have a <b>100%</b> chance of an add-on.<br>Keep them.');
+    assert.ok(!/img|onerror/.test(data.perks.BloodHound.d)); assert.strictEqual(data.perks.BloodHound.o, 'k0');
+    assert.strictEqual(data.perks.SecondWind.d, 'Become Broken Status after healing. Press the Active Ability button.');
+    assert.strictEqual(data.perks.K26P01.n, "Dead Man's Switch"); assert.strictEqual(data.perks.K26P01.o, 'k28');
+    assert.deepStrictEqual(data.items.map(i => i.n), ['Toolbox', 'Camping Aid Kit'], 'no event or special items');
+    assert.strictEqual(data.powers.k0.addons.length, 4); assert.strictEqual(data.powers.k28.n, 'Virulent Bound');
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 30; i++) {
+      const k = D.randomBuild(data, 'k', {}, rnd);
+      assert.strictEqual(new Set(k.perks.map(p => p.id)).size, 4); assert.ok(k.perks.every(p => p.r === 'k'));
+      assert.ok(k.item.power && k.addons.length === 2 && k.addons[0].id !== k.addons[1].id && data.powers[k.char].addons.some(a => a.id === k.addons[0].id));
+      const sv = D.randomBuild(data, 's', {}, rnd);
+      assert.ok(sv.perks.every(p => p.r === 's') && sv.addons.every(a => a.t === sv.item.t) && sv.char === null, 'no survivor character');
+    }
+    const first = D.randomBuild(data, 's', {}, rnd), locked = D.randomBuild(data, 's', { perks: [first.perks[0], null, null, first.perks[3]], item: first.item, addons: [null, first.addons[1]] }, rnd);
+    assert.strictEqual(locked.perks[0].id, first.perks[0].id); assert.strictEqual(locked.perks[3].id, first.perks[3].id); assert.strictEqual(locked.item.id, first.item.id); assert.strictEqual(locked.addons[1].id, first.addons[1].id);
+    // pick only the killer: perks and add-ons stay random, add-ons belong to that killer
+    for (let i = 0; i < 10; i++) { const w = D.randomBuild(data, 'k', { char: 'k28' }, rnd); assert.strictEqual(w.char, 'k28'); assert.ok(w.addons.every(a => /Uroboros Addon/.test(a.n))); }
+    // pick only perks: the killer is random, the chosen perks stay in their slots
+    const chosen = [null, data.perks.BloodHound, null, null], kp = D.randomBuild(data, 'k', { perks: chosen }, rnd); assert.strictEqual(kp.perks[1].id, 'BloodHound'); assert.ok(!kp.perks.filter((p, i) => i !== 1).some(p => p.id === 'BloodHound'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-d-')); let calls = 0;
+    const fake = async url => { calls++; const k = url.split('/api/')[1]; return { ok: true, json: async () => S[k] }; };
+    const db = new D.Dbd(dir, fake); const sh = await db.shrine();
+    assert.strictEqual(sh.id, 621); assert.deepStrictEqual(sh.perks.map(p => p.n), ['Bloodhound', "Dead Man's Switch", 'Ace in the Hole', 'Second Wind']); assert.strictEqual(sh.perks[0].shards, 2000);
+    const before = calls; await new D.Dbd(dir, fake).load(); assert.strictEqual(calls, before, 'game data cached for a day');
+  });
+  await t('icons: game file name first, then the wiki page picture; cached on disk', async () => {
+    const { Icons } = require('../src/icons'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-i-'));
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(100, 1)]); const asked = [];
+    const fake = async (url, o) => {
+      if (url.includes('api.php')) {
+        const q = new URLSearchParams(o.body); asked.push(q.get('prop'));
+        if (q.get('prop') === 'imageinfo') return { ok: true, json: async () => ({ query: { normalized: [{ from: 'File:IconPerks_aceInTheHole.png', to: 'File:IconPerks aceInTheHole.png' }], pages: [{ title: 'File:IconPerks aceInTheHole.png', imageinfo: [{ thumburl: 'https://w/ace.png' }] }, { title: 'File:IconPerks deadManSwitch.png', missing: true }] } }) };
+        return { ok: true, json: async () => ({ query: { redirects: [{ from: "Dead Man's Switch", to: 'Dead Man\'s Switch (perk)' }], pages: [{ title: 'Dead Man\'s Switch (perk)', thumbnail: { source: 'https://w/dms.png' } }] } }) };
+      }
+      return { ok: true, arrayBuffer: async () => png };
+    };
+    const ic = new Icons(dir, fake);
+    const got = await ic.get([{ key: 'perk:Ace', img: 'iconPerks_aceInTheHole', name: 'Ace in the Hole' }, { key: 'perk:DMS', img: 'iconPerks_deadManSwitch', name: 'Dead Man’s Switch' }]);
+    assert.ok(got['perk:Ace'].startsWith('data:image/png;base64,') && got['perk:DMS'].startsWith('data:image/png'));
+    assert.deepStrictEqual(asked, ['imageinfo', 'pageimages']);
+    const again = await new Icons(dir, async () => { throw new Error('offline'); }).get([{ key: 'perk:Ace' }]); assert.ok(again['perk:Ace'], 'served from disk');
+  });
+
+  await t('power icons: the right file for every killer, never the bear trap from the "Powers" page; old ones cleared', async () => {
+    const I = require('../src/icons'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-pw-'));
+    fs.writeFileSync(path.join(dir, 'map.json'), JSON.stringify({ 'power:Item_Slasher_DreamInducer': { u: 'https://w/trap.png' }, 'perk:x': { u: 'https://w/x.png' } }));
+    fs.writeFileSync(path.join(dir, 'power_Item_Slasher_DreamInducer'), 'old');
+    const files = { 'File:IconPowers dreamDemon.png': 'https://w/dream.png', 'File:IconPowers trap.png': 'https://w/trap.png', 'File:IconPowers hiddenPursuit.png': 'https://w/xeno.png', 'File:IconPowers newThing.png': 'https://w/new.png' };
+    const fake = async (url, o) => {
+      const q = new URLSearchParams(o.body), titles = q.get('titles').split('|');
+      assert.ok(titles.length <= 50, 'wiki takes 50 titles at most');
+      if (q.get('prop') === 'imageinfo') return { ok: true, json: async () => ({ query: { pages: titles.map(t => files[t] ? { title: t, imageinfo: [{ thumburl: files[t] }] } : { title: t, missing: true }) } }) };
+      return { ok: true, json: async () => ({ query: { redirects: titles.map(t => ({ from: t, to: 'Powers' })), pages: [{ title: 'Powers', thumbnail: { source: 'https://w/trap.png' } }] } }) };
+    };
+    const ic = new I.Icons(dir, fake);
+    assert.ok(!ic.map['power:Item_Slasher_DreamInducer'] && ic.map['perk:x'], 'cached power icons are thrown away, others kept');
+    assert.ok(!fs.existsSync(path.join(dir, 'power_Item_Slasher_DreamInducer')));
+    const es = [{ key: 'power:Item_Slasher_DreamInducer', img: 'iconPowers_dreamMaster', name: 'Dream Demon' }, { key: 'power:Item_Slasher_Beartrap', img: 'iconPowers_trap', name: 'Bear Trap' },
+      { key: 'power:Item_Slasher_K33Power', img: 'iconPowers_hiddenPursuit_active', name: 'Hidden Pursuit' }, { key: 'power:K99', img: 'T_UI_iconPowers_Odd', name: 'New Thing' }, { key: 'power:K98', img: 'T_UI_x', name: 'Mystery' }];
+    for (let i = 0; i < 20; i++) es.push({ key: 'perk:p' + i, img: 'iconPerks_p' + i, name: 'P' + i });
+    await ic.resolve(es);
+    assert.deepStrictEqual(es.slice(0, 5).map(e => ic.map[e.key].u), ['https://w/dream.png', 'https://w/trap.png', 'https://w/xeno.png', 'https://w/new.png', null]);
+    assert.strictEqual(I.camel("Playtime's Over"), 'playtimesOver');
+  });
+  await t('UroWesk channels: new video and going live notify once, not on first check', async () => {
+    const { Social, parseFeed, isLive } = require('../src/social');
+    const feed = id => `<feed><entry><yt:videoId>${id}</yt:videoId><title>Video ${id} &amp; more</title><link rel="alternate" href="https://www.youtube.com/watch?v=${id}"/><published>2026-12-01T10:00:00+00:00</published></entry></feed>`;
+    assert.deepStrictEqual(parseFeed(feed('abc')).title, 'Video abc & more');
+    assert.ok(!isLive('urowesk is offline') && isLive('1 hour, 4 minutes'));
+    let vid = 'abc', up = 'urowesk is offline'; const notes = [];
+    const fake = async url => ({ ok: true, text: async () => url.includes('youtube') ? feed(vid) : url.includes('/uptime/') ? up : 'Wesker adepts' });
+    const so = new Social({ fetchImpl: fake, notify: (t, b, u) => notes.push([t, b, u]) });
+    await so.checkVideo(); await so.checkLive(); assert.strictEqual(notes.length, 0, 'first check only remembers');
+    vid = 'xyz'; await so.checkVideo(); up = '12 minutes'; await so.checkLive(); await so.checkLive();
+    assert.deepStrictEqual(notes.map(n => n[0]), ['New UroWesk video', 'UroWesk is live on Twitch']);
+    assert.strictEqual(notes[1][1], 'Wesker adepts'); assert.strictEqual(notes[1][2], 'https://www.twitch.tv/urowesk');
+    const off = new Social({ fetchImpl: fake, notify: (t) => notes.push([t]), enabled: () => ({ video: false, live: false }), state: { seenVideo: 'old', live: false } });
+    await off.checkVideo(); await off.checkLive(); assert.strictEqual(notes.length, 2, 'turned off in Settings');
   });
 
   console.log('store');

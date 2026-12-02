@@ -1,7 +1,7 @@
 {
   "name": "uro",
   "productName": "Uro",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "description": "Dead by Daylight streak, adept and challenge tracker by UroWesk",
   "main": "src/main.js",
   "author": "UroWesk",
@@ -12,7 +12,6 @@
     "test": "node test/run.js",
     "dist": "electron-builder --win",
     "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
     "dist:linux": "electron-builder --linux",
     "site": "node scripts/build-site.js"
   },
@@ -54,25 +53,6 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Uro-Setup-${version}.exe",
       "shortcutName": "Uro"
-    },
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "universal"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "universal"
-          ]
-        }
-      ],
-      "icon": "build/icon-512.png",
-      "category": "public.app-category.games",
-      "artifactName": "Uro-${version}-mac.${ext}"
     },
     "linux": {
       "target": [

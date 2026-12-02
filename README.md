@@ -5,12 +5,11 @@ Dead by Daylight streak, adept and challenge tracker by **UroWesk**, for Windows
 - **Streaks:** win streaks for killer and survivor, per character, today's record.
 - **Adepts:** all 45 killers and 55 survivors, synced automatically from Steam.
 - **Global hotkeys:** log a trial without leaving the game.
-- **Screenshot watcher:** spots your end-of-trial scoreboard screenshot and attaches it to the trial you log.
 - **OBS overlay:** a live streak card at `http://127.0.0.1:47821/overlay`.
 - **Codes:** every active DBD code, from [DBD Coupons](https://www.dbdcoupons.com/), shown as Wesker-style supply cases: click one to search it and the spray inside carries the code (purple antidote = new code). Copy, mark as used, and get a notification when a new one drops.
 - **Queue times:** live killer and survivor queue times and bloodpoint bonuses for every region, plus upcoming events, from [Dead by Queue](https://www.deadbyqueue.com/).
 
-Uro never reads game memory, never changes game files and never talks to Behaviour's servers. It reads your public Steam achievements and the screenshot folder you choose. It isn't affiliated with or endorsed by Behaviour Interactive.
+Uro never reads game memory, never changes game files and never talks to Behaviour's servers. It reads your public Steam achievements. It isn't affiliated with or endorsed by Behaviour Interactive.
 
 ---
 
@@ -46,7 +45,7 @@ The whole site is in `site/`, styled like the app: a Resident Evil 5 pause menu 
 
 - `index.html`: urowesk.com home: your banner and avatar, Subscribe, your latest uploads (a YouTube player that always shows the newest videos from your uploads playlist), your Twitch player (live when you're live), Discord, and the Uro tracker.
 - `uro/index.html`: Uro: live demo, features as an RE5 inventory grid, OBS overlay, themes, the Wesker easter egg.
-- `uro/download.html`: downloads for Windows, macOS and Linux (picks the visitor's system automatically), live screenshots, features, FAQ, what's new.
+- `uro/download.html`: downloads for Windows and Linux (picks the visitor's system automatically; Mac visitors are told there's no Mac version), live screenshots, features, FAQ, what's new.
 
 Upload everything in `site/` to your host (Netlify, Cloudflare Pages, GitHub Pages, cPanel…).
 
@@ -60,15 +59,20 @@ Upload everything in `site/` to your host (Netlify, Cloudflare Pages, GitHub Pag
 Every copy of Uro checks GitHub for a newer release when it starts and every 6 hours.
 
 - **Windows installer (.exe) and Linux AppImage:** the update downloads in the background, a bar says "Uro 0.9.0 is ready · Restart to update", and it installs on restart (or next time Uro closes).
-- **Portable zips and macOS:** the bar says "Uro 0.9.0 is out · Download" and opens the download page. macOS only allows apps to update themselves once they're signed with an Apple Developer ID ($99/year); add signing to the workflow later and Mac copies will auto-update too.
+- **Portable zips:** the bar says "Uro 0.9.0 is out · Download" and opens the download page.
 
 **One-time setup:** make the GitHub repo (public), then set its name in two places: `src/config.js` (`repo`) and `package.json` → `build.publish` (`owner`, `repo`).
 
-**Shipping an update:** change `"version"` in `package.json` (e.g. 0.9.0), commit, then `git tag v0.9.0 && git push --tags`. The workflow builds all three systems and publishes the release, including the `latest*.yml` files the app reads. Within a few hours every open copy of Uro sees it. Also bump `version` in `site/js/release.js` so the site links the new files.
+**Shipping an update:** change `"version"` in `package.json` (e.g. 0.9.0), commit, then `git tag v0.9.0 && git push --tags`. The workflow builds Windows and Linux and publishes the release, including the `latest*.yml` files the app reads. Within a few hours every open copy of Uro sees it. Also bump `version` in `site/js/release.js` so the site links the new files.
+
+## Keeping the website up to date by itself
+
+- **Download links:** the site asks GitHub for the newest release on every visit and points all buttons and version labels at it, once its files are all built. `site/js/release.js` is only a fallback.
+- **The site itself:** connect Cloudflare Pages to the GitHub repo instead of uploading by hand: Workers & Pages › Create › Pages › **Connect to Git** › `nihad-az/uro`, build command `node scripts/build-site.js`, build output directory `site`. Every push to `main` then redeploys the site within a minute, with the live demo copied fresh from the app. A project made by uploading files can't be switched to Git, so delete the old one first if you want to keep its `.pages.dev` name.
 
 ## Download and player counts on the site
 
-- **Downloads** are counted by GitHub for every release file. The site adds them up (installer, zips, dmg, AppImage; not the updater's .yml files). With just `repo` set in `site/js/release.js`, this works with no server. Note that auto-updates download the installer too, so the number includes updates.
+- **Downloads** are counted by GitHub for every release file. The site adds them up (installer, zips, AppImage; not the updater's .yml files). With just `repo` set in `site/js/release.js`, this works with no server. Note that auto-updates download the installer too, so the number includes updates.
 - **Players** need a tiny server, because only the app knows it's being used. `server/stats-worker` is a Cloudflare Worker (the free plan is plenty). Once a day each copy of Uro sends it a random install ID, its version and the OS, nothing else. Players can turn this off under Connections › Player count.
 
 Deploy the worker (one time, about 5 minutes):
@@ -84,17 +88,16 @@ wrangler deploy                       # prints the URL, e.g. https://uro-stats.y
 
 Then put that URL in `src/config.js` (`statsApi`, so the app pings it) and in `site/js/release.js` (`statsApi`, so the site shows "players this month" and "players all time"). Optional: `wrangler secret put GITHUB_TOKEN` (a token with no scopes) raises GitHub's rate limit for the download count. The counts are cached for 10 minutes.
 
-## Builds for Windows, macOS and Linux
+## Builds for Windows and Linux
 
-`npm run dist:win`, `npm run dist:mac` and `npm run dist:linux` each build on their own system (a Mac build needs a Mac). Easiest: push the project to GitHub and tag a release (`git tag v0.8.0 && git push --tags`). `.github/workflows/release.yml` builds all three and attaches the six files to the release:
+Uro is for Windows and Linux only (no Mac version). `npm run dist:win` and `npm run dist:linux` each build on their own system. Easiest: push the project to GitHub and tag a release (`git tag v0.11.0 && git push --tags`). `.github/workflows/release.yml` builds both and attaches the four files to the release:
 
 | System | Files |
 | --- | --- |
 | Windows | `Uro-Setup-0.8.0.exe` (installer), `Uro-0.8.0-win-x64.zip` (portable) |
-| macOS | `Uro-0.8.0-mac.dmg`, `Uro-0.8.0-mac.zip` (Apple silicon and Intel) |
 | Linux | `Uro-0.8.0-linux-x64.AppImage`, `Uro-0.8.0-linux-x64.zip` |
 
-The builds aren't code-signed, so Windows SmartScreen and macOS Gatekeeper warn on first launch (the download page explains how to get past it). Signing certificates can be added to the workflow later.
+The builds aren't code-signed, so Windows SmartScreen warns on first launch (the download page explains how to get past it). Signing certificates can be added to the workflow later.
 
 ## 3. Connect Steam (adepts)
 
@@ -105,14 +108,7 @@ The builds aren't code-signed, so Windows SmartScreen and macOS Gatekeeper warn 
 If sync fails, your Steam **Game details** are private. In Steam: **Profile › Edit Profile › Privacy Settings › Game details: Public**.
 If you want to keep them private, get your own key at https://steamcommunity.com/dev/apikey and add it under "Sync not working?". The key is stored only on your PC and is never shown to the overlay.
 
-## 4. Screenshots
-
-1. In Steam, check your screenshot key (default **F12**).
-2. In Uro, **Connections › Choose folder**, and pick:
-   `C:\Program Files (x86)\Steam\userdata\<your id>\760\remote\381210\screenshots`
-3. Press F12 on the end-of-trial scoreboard. Uro flashes in the taskbar, and the next trial you log keeps the screenshot.
-
-## 5. Hotkeys (work while DBD is focused)
+## 4. Hotkeys (work while DBD is focused)
 
 | Keys | What it does |
 |---|---|
@@ -159,12 +155,14 @@ Open `src/renderer/index.html` in a normal browser to work on the interface in p
 Project layout:
 
 ```
-src/main.js          window, hotkeys, Steam sync, screenshot watcher, overlay server wiring
+src/main.js          window, hotkeys, Steam sync, feeds, notifications, overlay server wiring
 src/preload.js       the only bridge between the window and the PC
 src/store.js         local JSON storage
 src/steam.js         Steam achievement sync and adept matching
 src/server.js        local OBS overlay server (127.0.0.1 only)
-src/watcher.js       screenshot folder watcher
+src/social.js        UroWesk's YouTube uploads and Twitch live checks
+src/dbd.js / icons.js  game data (dbd.tricky.lol) and icons (DBD Wiki) for the Randomizer and Shrine
+src/backups.js       dated log backups in Documents › Uro Backups
 src/feeds.js         codes (DBD Coupons) and queue times (Dead by Queue)
 src/shared/          roster and streak/challenge logic, shared by app and overlay
 src/renderer/        the app interface (red glow, veins and Wesker eye glint in bg.js)
@@ -176,7 +174,6 @@ When Behaviour adds a character, add them to the **end** of the list in `src/sha
 
 ## Not built yet
 
-- **Reading the scoreboard screenshot automatically.** The watcher already catches each screenshot. Recognising the result needs a set of real scoreboard screenshots to train against (killer 0K–4K, survivor escaped and died).
 - **Automatic import from Behaviour's official stats.** Left out on purpose: Behaviour's Terms of Use forbid unapproved tools that pull data from their services, and allow account bans.
 
 ## Fonts
@@ -196,7 +193,50 @@ On first launch Uro asks **Who do you main?** Killer, Survivor, or keep the defa
 - **For you** (Log tab): suggestions for your role: your main's adept, the next streak milestone with them, your next realistic adept (the one you've played most), live bloodpoint bonuses or queue time for your role in your region, and codes you haven't used. Click one to jump straight to it. The Adepts tab lists your role first and the Queues tab highlights your role.
 - **Default:** no main keeps the Wesker look with his quotes. Picking The Mastermind as main also keeps it.
 
-**Easter eggs.** Click the URO sunglasses three times quickly to swap your theme for the Wesker look (again to switch back). And picking The Mastermind in the Log dropdown still triggers Uroboros mode, whatever your theme.
+**Easter eggs.** Click the URO sunglasses seven times quickly (in the app or on the website) for 7 seconds of Uroboros mode, with any theme, custom ones included; then it eases back to your own look. And picking The Mastermind in the Log dropdown still triggers Uroboros mode, whatever your theme.
+
+## New in 0.11
+
+- **A streak per character:** every killer and survivor keeps their own win streak. The big ring on the Log tab (and the OBS overlay) shows the streak of the character you've picked; the other stats show your best with them, today, and all killers or survivors together.
+- **Streaks tab:** your current and best streak with every character, sortable by current, best, most played or name. Click one to play them.
+- **Bring in your streaks:** coming from a spreadsheet or another tracker? On the Streaks tab click "Bring in my streaks" and type your current streak and best ever for each character. Uro carries on from those numbers: a win adds to the current streak, a loss resets it, and your best ever stays.
+- **Custom theme** (Theme tab): your own main and second colours, background (veins or fog and embers), font (typewriter or Dead by Daylight) and cursor (Wesker, blade or rounded). Your main stays in the menu.
+- **A streak per squad:** each group of teammates keeps its own squad streak. Same names in any order or capitalisation are the same squad ("Meg, Kate" = "kate & meg"); squads with no names are grouped as randoms. The ring, the overlay and the Streaks tab (Squads) follow the names you've typed.
+- **Spreadsheet backups:** every backup in Documents › Uro Backups now comes with an .xlsx of the same name: Summary (totals plus every killer and survivor), Killers, Survivors, Squads and All trials (made by `src/xlsx.js`, no extra packages).
+- **Uroboros easter egg:** seven quick clicks on the URO sunglasses (app and website) give 7 seconds of Uroboros mode on any theme, custom ones included, then the glow drains and the colours glide back to yours. (It used to be three clicks for the Wesker look.)
+- **Randomizer:** locking the killer locks their power too (they're one thing); the power's lock is the killer's lock.
+- **Power icons fixed:** 16 killers (Nightmare, Pig, Deathslinger, Executioner, Blight, Twins, Trickster, Nemesis, Artist, Dredge, Knight, Skull Merchant, Xenomorph, Good Guy, Krasue, plus Houndmaster and Animatronic made explicit) showed the Trapper's bear trap: their game icon names aren't on the wiki, and the fallback landed on the general "Powers" page. `POWER_FILES` in `src/icons.js` maps them to the right wiki files, list pages are never used as an icon, and cached power icons are cleared once on update.
+- **2v8 on the Log tab:** your partner's killer peeks out from behind the ring next to yours, like on the overlay.
+
+## New in 0.10
+
+- **2v8 roster:** only the 16 killers that are in 2v8 (DBD Wiki, December 2026): Trapper, Wraith, Hillbilly, Nurse, Huntress, Spirit, Ghost Face, Oni, Deathslinger, Executioner, Blight, Nemesis, Mastermind, Xenomorph, Good Guy, Dark Lord. The list is `DUO_KILLERS` in `src/shared/logic.js`; add new ones there.
+- **Same killer twice:** in 2v8 your partner's list greys out your killer (and yours greys out theirs); hovering says why. No Adept option in 2v8 or squads.
+- **Squad wins** count like a 3K or 4K: 3 or 4 of the squad escaping is a win (changeable in Data for now).
+- **2v8 overlay:** both killers' portraits peek out from behind the streak ring and change with your picks.
+- **Randomizer** (was Builds): click any slot to choose it yourself: a killer, an item, an add-on, or 1 to 4 perks. Everything you didn't choose is randomized on every roll; click a lock to make that slot random again. Survivor builds have no character.
+- **Settings** (was Connections): UroWesk's YouTube, Twitch and Discord, and every notification in one place: new UroWesk video, UroWesk live on Twitch, new codes, shrine changes, Uro updates. Clicking a video or live notification opens it.
+- **Shrine** shows the real Iridescent Shards icon.
+- **Log tab:** a bigger streak ring with the stats underneath; Hotkeys and For you fold away (remembered) with a smooth animation.
+- **Removed:** screenshot capture.
+
+How the channel notifications work: YouTube uploads come from the channel's public RSS feed (every 15 minutes, no key needed); Twitch live status comes from decapi.me, a free public helper for Twitch (every 5 minutes). The first check only remembers what's already there.
+
+## New in 0.9
+
+- **2v8 duo streak:** Log › Killer › *2v8 duo*. Enter your partner's name and pick their killer, then log kills out of 8 (buttons 0–8, or Ctrl+Alt+0–8). A win needs the "2v8 duo win" from the Data tab (default 6 of 8).
+- **Squad escape streak:** Log › Survivor › *Squad*. Type your squad's names, then log how many of the 4 escaped (buttons, or Ctrl+Alt+Shift+0–4). The win rule is in the Data tab (default all 4).
+- Each mode keeps its own streak, separate from solo. **Overlay › mode** follows your last trial, or pick Solo, 2v8 duo or Squad. The duo card shows both killers and names; the squad card shows the squad.
+- **Today** on the overlay follows your computer's clock: it rolls over at midnight, after the PC wakes from sleep, and when OBS shows the source again.
+- **Builds:** random killer or survivor builds (character, 4 perks, power or item, 2 add-ons that fit). Lock any slot and reroll the rest; hover a slot for its description; Space rerolls. Game data from dbd.tricky.lol (cached a day), icons from the DBD Wiki (cached on disk).
+- **Shrine:** the current Shrine of Secrets with icons, owners, descriptions and shard cost, and when it changes. Uro checks daily and right after the reset, and notifies you when it changes.
+- **Numpad:** the kill hotkeys work on the numpad too.
+- **Log backups:** Documents › Uro Backups gets a dated file (e.g. `Uro logs 2026-12-02 17-40.json`) once a day, before logs are deleted, and when you press *Back up now*. Only your logs are in it. The Data tab shows the last backup and restores one. The 30 newest are kept.
+- **Delete logs** (Log tab) removes only your trials; **Delete all data** is in the Data tab.
+- **Your name:** asked on first launch, before the theme; shown as "Good morning / afternoon / evening, name" from your computer's clock. Change it in the Theme tab.
+- **Character picker:** a popup with portraits and search (Enter picks the first match).
+- **Cursor:** shaped and coloured after your main: a sharp blade for killer mains, rounded for survivor mains, Wesker red and gold by default, Uroboros red in Uroboros mode.
+- Website pages are generated by `python3 scripts/site-pages.py`; the live demo is refreshed by `npm run site`.
 
 ## Fonts by look
 

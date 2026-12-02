@@ -15,7 +15,11 @@ function normalize(raw) {
     seen: Array.isArray(f.seen) ? f.seen.filter(x => typeof x === 'string').slice(-500) : null
   };
   const installId = typeof raw.installId === 'string' && /^[0-9a-f-]{36}$/.test(raw.installId) ? raw.installId : require('crypto').randomUUID();
-  return { version: 1, installId, matches, state: L.normState(raw.state), feeds, secret: { steamKey: typeof secret.steamKey === 'string' ? secret.steamKey.slice(0, 64) : '' } };
+  const o = x => x && typeof x === 'object' ? x : null;
+  const backup = o(raw.backup) && Number.isFinite(+raw.backup.t) ? { t: +raw.backup.t, file: String(raw.backup.file || ''), count: +raw.backup.count || 0 } : null;
+  const shrine = o(raw.shrine) && Array.isArray(raw.shrine.perks) ? raw.shrine : null;
+  const social = o(raw.social) ? { video: o(raw.social.video), live: raw.social.live || false, seenVideo: typeof raw.social.seenVideo === 'string' ? raw.social.seenVideo : null } : null;
+  return { version: 1, installId, backup, shrine, social, matches, state: L.normState(raw.state), feeds, secret: { steamKey: typeof secret.steamKey === 'string' ? secret.steamKey.slice(0, 64) : '' } };
 }
 
 class Store {

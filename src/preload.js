@@ -10,8 +10,6 @@ contextBridge.exposeInMainWorld('uro', {
   setState: s => call('setState', s),
   setSteamKey: k => call('setSteamKey', k),
   steamSync: () => call('steamSync'),
-  pickFolder: () => call('pickFolder'),
-  dismissShot: () => call('dismissShot'),
   copyText: s => call('copyText', s),
   openExternal: u => call('openExternal', u),
   showDataFile: () => call('showDataFile'),
@@ -20,6 +18,13 @@ contextBridge.exposeInMainWorld('uro', {
   refreshFeeds: () => call('refreshFeeds'),
   portrait: (id, size) => call('portrait', id, size),
   installUpdate: () => call('installUpdate'),
-  onData: cb => ipcRenderer.on('uro:data', (_e, d, meta) => cb(d, meta)),
-  onShot: cb => ipcRenderer.on('uro:shot', (_e, s) => cb(s))
+  deleteLogs: () => call('deleteLogs'),
+  backupNow: () => call('backupNow'),
+  openBackups: () => call('openBackups'),
+  restoreBackup: () => call('restoreBackup'),
+  randomBuild: (role, locks) => call('randomBuild', role, locks),
+  gameData: () => call('gameData'),
+  icons: list => call('icons', list),
+  refreshShrine: () => call('refreshShrine'),
+  onData: cb => ipcRenderer.on('uro:data', (_e, d, meta) => cb(d, meta))
 });

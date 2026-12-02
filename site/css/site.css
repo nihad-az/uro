@@ -129,6 +129,8 @@ h1 em,h2 em{font-style:normal;color:var(--red2);text-shadow:0 0 30px #d71a2e88}
 .slot.big .viz{display:flex;justify-content:center;align-items:center;flex:1;min-height:230px}
 .slot.big svg.gauge{width:240px;height:240px}
 @media (max-width:520px){.slot.big{grid-column:auto}}
+.slot.w2{grid-column:span 2;min-height:150px}
+@media (max-width:520px){.slot.w2{grid-column:auto}}
 
 .ticks{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
 .ticks li{position:relative;padding-left:28px;color:#c8c0b6}
@@ -149,7 +151,7 @@ h1 em,h2 em{font-style:normal;color:var(--red2);text-shadow:0 0 30px #d71a2e88}
 .ov.themed{border-left-color:var(--acc);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 16%,#0b0c0ee8),#0b0c0ee8 55%)}
 svg text,svg text.num{font-family:var(--file)}
 /* a main's theme uses the Dead by Daylight website's type, like the app */
-.ov.themed,.ov.themed svg text{font-family:Roboto,Arial,sans-serif}.ov.themed .t,.ov.themed svg text.num{font-family:'Roboto Condensed',Arial,sans-serif;font-weight:700;font-synthesis:initial}
+.ov.fdbd,.ov.fdbd svg text{font-family:Roboto,Arial,sans-serif}.ov.fdbd .t,.ov.fdbd svg text.num{font-family:'Roboto Condensed',Arial,sans-serif;font-weight:700;font-synthesis:initial}
 .liquid .pour{animation:pour .75s cubic-bezier(.3,.7,.3,1) both}.liquid .drain{animation:drain .6s ease-in both}.liquid .late{animation:late .5s ease-out both}
 @keyframes pour{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes drain{from{stroke-dashoffset:0}to{stroke-dashoffset:-1}}@keyframes late{from{opacity:0}to{opacity:1}}
 
@@ -187,8 +189,8 @@ details.more[open] summary{margin-bottom:10px}
 .shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .shots figure{margin:0;cursor:zoom-in}.shots figure.wide{grid-column:span 2}
 .shots figcaption{display:flex;justify-content:space-between;gap:16px;padding:10px 2px 0}
-.shots figcaption b{font:400 18px var(--ui);letter-spacing:.18em;text-transform:uppercase}
-.shots figcaption span{color:var(--mute);font-size:15px;text-align:right}
+.shots figcaption b{font:400 18px var(--ui);letter-spacing:.18em;text-transform:uppercase;flex:none;white-space:nowrap}
+.shots figcaption span{color:var(--mute);font-size:15px;text-align:right;min-width:0;padding-top:2px}
 .shots figure:hover .window{box-shadow:0 30px 70px -30px #000,0 0 0 1px #d71a2e88,0 0 40px -10px #d71a2e88}
 @media (max-width:760px){.shots{grid-template-columns:1fr}.shots figure.wide{grid-column:auto}.shots figcaption{flex-direction:column;gap:2px}.shots figcaption span{text-align:left}}
 .lightbox{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:#000d;backdrop-filter:blur(8px)}
@@ -210,7 +212,13 @@ footer{margin-top:60px;padding:24px 0 10px;border-top:1px solid var(--line);font
 footer p{margin:0 0 6px;max-width:860px}
 
 /* easter egg: three clicks on the sunglasses */
+@property --red{syntax:'<color>';inherits:true;initial-value:#d71a2e}
+@property --red2{syntax:'<color>';inherits:true;initial-value:#ff3b50}
+@property --lv{syntax:'<number>';inherits:true;initial-value:0}
+body{transition:--lv 2.4s ease-in-out}
+body.uro-out{transition:--red 2s ease,--red2 2s ease,--lv 2.4s ease-in-out}
 body.uro{--red:#e0102a;--red2:#ff2040}
+body.uro::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;box-shadow:inset 0 0 calc(60px + 180px * var(--lv)) #8a0010;opacity:calc(.2 + .8 * var(--lv))}
 body.uro .window{animation:throb 1s ease-in-out infinite}
 @keyframes throb{50%{box-shadow:0 30px 70px -30px #000,0 0 120px -10px #ff2040}}
 .split{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.2fr);gap:28px;align-items:center}
@@ -226,3 +234,24 @@ body.uro .window{animation:throb 1s ease-in-out infinite}
 .counts>span{display:inline-flex;align-items:baseline;gap:8px;padding:8px 14px;border:1px solid var(--line);border-left:2px solid var(--red);background:#0b0c0ecc}
 .counts b{font:400 24px var(--ui);color:#fff;font-weight:400}
 .counts small{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+
+.ov .who{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:14px;color:#ece6dc}
+.ov .who .mini{width:26px;height:26px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px var(--acc,#d71a2e)}
+.ov .who .mini+.mini{margin-left:-10px}
+
+/* 2v8 overlay: both killers peek out from behind the ring */
+.ov .og.duo{position:relative;width:176px;height:118px;flex:none;display:block}
+.ov .og.duo svg{position:absolute;left:32px;top:4px;width:112px;height:112px;z-index:2;filter:drop-shadow(0 4px 10px #000c)}
+.ov .og.duo .pk{position:absolute;top:-14px;width:74px;height:74px;border-radius:50%;object-fit:cover;z-index:1;opacity:.95;box-shadow:0 0 0 2px var(--acc,#d71a2e),0 6px 18px #000c;animation:peek .6s cubic-bezier(.2,.9,.3,1.3) both}
+.ov .og.duo .pk.none{background:radial-gradient(circle at 50% 40%,#3a2a2a,#0b0c0e 70%)}
+.ov .og.duo .pk.k1{left:-6px;transform:rotate(-12deg)}
+.ov .og.duo .pk.k2{right:-6px;transform:rotate(12deg);animation-delay:.12s}
+@keyframes peek{from{opacity:0;translate:0 26px;scale:.7}}
+.ov .who2{margin-top:2px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sec,#c9a24a)}
+
+.feats b{display:block;margin-bottom:4px}
+@media (max-width:520px){
+  .slot{min-height:0;padding:14px}
+  .window .bar b{font-size:10px;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .window .bar span{white-space:nowrap}
+}

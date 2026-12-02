@@ -10,12 +10,18 @@
       settings: {
         killerWin: 3, last: { k: 'k0', s: 's0' }, adeptMode: false,
         ov: { role: 'auto', best: true, today: true, chal: true },
-        hotkeys: true, watch: false, shotDir: '',
+        hotkeys: true,
         steam: { profile: '', auto: true },
         region: 'eu-central-1', codeAlerts: true, usage: true,
-        main: { role: null, id: null }, asked: false
+        main: { role: null, id: null }, asked: false,
+        // modes: killer 'solo' | 'duo' (2v8 with a partner), survivor 'solo' | 'squad' (whole team escape)
+        mode: { k: 'solo', s: 'solo' }, duoWin: 6, squadWin: 3,
+        duo: { name: '', c: 'k1' }, squad: { names: '' },
+        name: '', nameAsked: false,
+        notify: { video: true, live: true, shrine: true, update: true }, collapsed: {},
+        custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' }
       },
-      adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}
+      adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}, imported: {}
     };
   }
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
@@ -29,8 +35,8 @@
     for (const r of ['k', 's']) if (!R.CH[o.settings.last[r]] || R.CH[o.settings.last[r]].r !== r) o.settings.last[r] = r + '0';
     if (!['auto', 'k', 's'].includes(o.settings.ov.role)) o.settings.ov.role = 'auto';
     for (const k of ['best', 'today', 'chal']) o.settings.ov[k] = !!o.settings.ov[k];
-    for (const k of ['adeptMode', 'hotkeys', 'watch']) o.settings[k] = !!o.settings[k];
-    o.settings.shotDir = typeof o.settings.shotDir === 'string' ? o.settings.shotDir.slice(0, 500) : '';
+    for (const k of ['adeptMode', 'hotkeys']) o.settings[k] = !!o.settings[k];
+    delete o.settings.watch; delete o.settings.shotDir; // screenshot capture was removed in 0.10
     o.settings.steam = { profile: String(o.settings.steam.profile || '').slice(0, 200), auto: !!o.settings.steam.auto };
     o.adepts = {}; for (const [k, v] of Object.entries(obj(s.adepts))) if (R.CH[k] && v === true) o.adepts[k] = true;
     o.challenges = (Array.isArray(s.challenges) ? s.challenges : []).filter(c => c && typeof c.id === 'string' && ['streak', 'ironman', 'adepts', 'list'].includes(c.type) && (c.role === 'k' || c.role === 's')).slice(0, 100);
@@ -42,7 +48,32 @@
     const mn = obj(o.settings.main);
     o.settings.main = (mn.role === 'k' || mn.role === 's') ? { role: mn.role, id: R.CH[mn.id] && R.CH[mn.id].r === mn.role ? mn.id : null } : { role: null, id: null };
     o.settings.asked = !!o.settings.asked;
+    const md = obj(st.mode);
+    o.settings.mode = { k: md.k === 'duo' ? 'duo' : 'solo', s: md.s === 'squad' ? 'squad' : 'solo' };
+    o.settings.duoWin = Math.max(1, Math.min(8, Math.round(+o.settings.duoWin) || 6));
+    o.settings.squadWin = Math.max(1, Math.min(4, Math.round(+o.settings.squadWin) || 3)); // like a 3K / 4K: 3 or 4 of the squad out is a win
+    if (!st.rulesV) { o.settings.squadWin = 3; } o.settings.rulesV = 1; // 0.9 saved "all 4" by default; 0.10 makes 3+ the rule once
+    const du = obj(st.duo);
+    o.settings.duo = { name: String(du.name || '').slice(0, 30), c: DUO_KILLERS.includes(du.c) ? du.c : 'k1' };
+    if (o.settings.duo.c === o.settings.last.k) o.settings.duo.c = DUO_KILLERS.find(k => k !== o.settings.last.k); // never the same killer twice
+    o.settings.squad = { names: String(obj(st.squad).names || '').slice(0, 90) };
+    o.settings.name = String(o.settings.name || '').replace(/[<>]/g, '').trim().slice(0, 24);
+    o.settings.nameAsked = !!o.settings.nameAsked;
+    const nt = obj(st.notify);
+    o.settings.notify = { video: nt.video !== false, live: nt.live !== false, shrine: nt.shrine !== false && st.shrineAlerts !== false, update: nt.update !== false };
+    delete o.settings.shrineAlerts; // moved into notify.shrine in 0.10
+    const cu = obj(st.custom), hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
+    o.settings.custom = { on: !!cu.on, a: hex(cu.a, '#d71a2e'), b: hex(cu.b, '#c9a24a'), bg: cu.bg === 's' ? 's' : 'k', font: cu.font === 'dbd' ? 'dbd' : 'tw', cursor: ['k', 's'].includes(cu.cursor) ? cu.cursor : 'w' };
+    o.settings.collapsed = {}; for (const [k, v] of Object.entries(obj(st.collapsed))) if (/^[a-z]{2,12}$/.test(k) && v === true) o.settings.collapsed[k] = true;
+    if (!['auto', 'solo', 'duo', 'squad'].includes(o.settings.ov.mode)) o.settings.ov.mode = 'auto';
     o.steamInfo = s.steamInfo && typeof s.steamInfo === 'object' ? s.steamInfo : null;
+    // streaks people bring in from before Uro: per character, their record and the streak they're on (counted on from t)
+    o.imported = {};
+    for (const [id, v] of Object.entries(obj(s.imported))) {
+      if (!R.CH[id] || !v || typeof v !== 'object') continue;
+      const cur = Math.max(0, Math.min(99999, Math.round(+v.cur || 0))), best = Math.max(cur, Math.min(99999, Math.round(+v.best || 0)));
+      if (cur || best) o.imported[id] = { cur, best, t: Number.isFinite(+v.t) ? +v.t : 0 };
+    }
     return o;
   }
 
@@ -50,13 +81,43 @@
     if (!m || !R.CH[m.c] || !Number.isFinite(+m.t)) return null;
     const r = R.CH[m.c].r;
     const c = { t: +m.t, r, c: String(m.c), a: !!m.a };
-    if (r === 'k') c.k = Math.max(0, Math.min(4, Math.round(+m.k || 0))); else c.e = !!m.e;
-    if (typeof m.shot === 'string' && m.shot.length < 600) c.shot = m.shot;
+    if (r === 'k' && m.mode === 'duo') { // 2v8: kills out of 8, the partner's name and killer
+      c.mode = 'duo'; c.a = false; c.k = Math.max(0, Math.min(8, Math.round(+m.k || 0)));
+      c.p = String(m.p || '').replace(/[<>]/g, '').slice(0, 30); if (R.CH[m.pc] && R.CH[m.pc].r === 'k') c.pc = m.pc;
+    } else if (r === 's' && m.mode === 'squad') { // squad: how many of the 4 escaped
+      c.mode = 'squad'; c.a = false; c.n = Math.max(0, Math.min(4, Math.round(+m.n || 0))); c.e = c.n > 0;
+      c.q = String(m.q || '').replace(/[<>]/g, '').slice(0, 90);
+    } else if (r === 'k') c.k = Math.max(0, Math.min(4, Math.round(+m.k || 0))); else c.e = !!m.e;
     return c;
   }
 
-  const win = (m, st) => m.r === 'k' ? (+m.k >= +st.settings.killerWin) : !!m.e;
+  const modeOf = m => m.mode || 'solo';
+  const win = (m, st) => m.mode === 'duo' ? +m.k >= +st.settings.duoWin : m.mode === 'squad' ? +m.n >= +st.settings.squadWin : m.r === 'k' ? (+m.k >= +st.settings.killerWin) : !!m.e;
+  // one streak per role and mode: solo killer, 2v8 duo, solo survivor, squad
+  const stream = (ms, r, mode) => ms.filter(m => m.r === r && modeOf(m) === (mode || 'solo'));
   function run(list, st) { let cur = 0, best = 0; for (const m of list) { if (win(m, st)) { cur++; best = Math.max(best, cur); } else cur = 0; } return { cur, best }; }
+  /* One character's streak (solo trials only), including a streak brought in from before Uro:
+     the imported current streak keeps growing with every win logged after it was entered, until a loss. */
+  function charStreak(data, id) {
+    const st = data.state, imp = st.imported[id], all = data.matches.filter(m => m.c === id && !m.mode);
+    const wins = all.filter(m => win(m, st)).length, r = run(all, st);
+    if (!imp) return { cur: r.cur, best: r.best, trials: all.length, wins, imported: null };
+    const after = all.filter(m => m.t >= imp.t), ra = run(after, st), unbroken = ra.cur === after.length;
+    const cur = unbroken ? imp.cur + after.length : ra.cur;
+    let lead = 0; for (const m of after) { if (win(m, st)) lead++; else break; }
+    return { cur, best: Math.max(imp.best, imp.cur + lead, r.best, cur), trials: all.length, wins, imported: imp };
+  }
+  /* Squads: each group of teammates keeps its own streak. Same names in any order or case are the same squad;
+     no names at all is its own group (randoms). */
+  const squadNames = q => { const seen = new Set(), out = []; for (const n of String(q || '').split(/[,;/&+]|\band\b/i).map(x => x.trim()).filter(Boolean)) { const k = n.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(n); } } return out; };
+  const squadKey = q => squadNames(q).map(n => n.toLowerCase()).sort().join(', ');
+  const squadOf = (ms, q) => { const k = squadKey(q); return stream(ms, 's', 'squad').filter(m => squadKey(m.q) === k); };
+  function squads(data) {
+    const st = data.state, by = new Map();
+    for (const m of stream(data.matches, 's', 'squad')) { const k = squadKey(m.q); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+    return [...by].map(([key, list]) => { const last = list[list.length - 1], r = run(list, st), names = squadNames(last.q);
+      return { key, q: last.q || '', label: names.length ? names.join(', ') : 'Randoms (no names)', trials: list.length, wins: list.filter(m => win(m, st)).length, cur: r.cur, best: r.best, last: last.t }; });
+  }
   const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   const sorted = ms => ms.slice().sort((a, b) => a.t - b.t);
 
@@ -66,12 +127,12 @@
     data.matches.push(m);
     data.matches.sort((a, b) => a.t - b.t);
     const st = data.state; let adept = false;
-    if (m.a && !st.adepts[m.c] && (m.r === 's' ? m.e : m.k === 4)) { st.adepts[m.c] = true; adept = true; }
-    const s = run(data.matches.filter(x => x.r === m.r), st), w = win(m, st);
-    const res = m.r === 'k' ? m.k + 'K' : (m.e ? 'Escaped' : 'Died');
+    if (m.a && !m.mode && !st.adepts[m.c] && (m.r === 's' ? m.e : m.k === 4)) { st.adepts[m.c] = true; adept = true; }
+    const s = m.mode === 'squad' ? run(squadOf(data.matches, m.q), st) : m.mode ? run(stream(data.matches, m.r, modeOf(m)), st) : charStreak(data, m.c), w = win(m, st);
+    const res = m.mode === 'duo' ? `2v8 ${m.k}/8 kills${m.p ? ' with ' + m.p : ''}` : m.mode === 'squad' ? `squad ${m.n}/4 escaped${squadNames(m.q).length ? ' with ' + squadNames(m.q).join(', ') : ''}` : m.r === 'k' ? m.k + 'K' : (m.e ? 'Escaped' : 'Died');
     return {
       m, adept, streak: s.cur, milestone: w && s.cur > 0 && s.cur % 5 === 0,
-      toast: adept ? `Adept ${R.cname(m.c)} secured. Complete global saturation.` : `${w ? 'Win' : 'Loss'} · ${res} as ${R.cname(m.c)} · streak ${s.cur}`
+      toast: adept ? `Adept ${R.cname(m.c)} secured. Complete global saturation.` : `${w ? 'Win' : 'Loss'} · ${res} as ${R.cname(m.c)} · ${m.mode === 'duo' ? 'duo ' : m.mode === 'squad' ? 'squad ' : ''}streak ${s.cur}`
     };
   }
 
@@ -140,21 +201,27 @@
   /* Uroboros mode: on whenever The Mastermind is the selected killer.
      Intensity climbs with the current win streak as The Mastermind. */
   const WESKER = 'k28';
+  /* Killers playable in 2v8 (DBD Wiki, 2v8 page, checked 2 Dec 2026: 16 killers since the ninth run).
+     Each killer can only be picked by one of the two killers. Update this list when BHVR adds more. */
+  const DUO_KILLERS = ['k0', 'k1', 'k2', 'k3', 'k7', 'k12', 'k15', 'k17', 'k18', 'k19', 'k20', 'k23', 'k28', 'k32', 'k33', 'k36'];
   function uroboros(data, role) {
     const st = data.state, ms = data.matches, last = ms[ms.length - 1];
     const r = role || (last ? last.r : 'k');
     const on = r === 'k' && st.settings.last.k === WESKER;
-    let streak = 0; const runs = ms.filter(m => m.c === WESKER);
-    for (let i = runs.length - 1; i >= 0; i--) { if (win(runs[i], st)) streak++; else break; }
+    const streak = charStreak(data, WESKER).cur;
     return { on, streak, level: on ? Math.min(1, .3 + streak * .14) : 0 };
   }
 
   function overlayModel(data, now) {
     const st = data.state, o = st.settings.ov, ms = data.matches, last = ms[ms.length - 1];
-    const r = o.role === 'auto' ? (last ? last.r : (st.settings.main.role || 'k')) : o.role;
-    const rm = ms.filter(m => m.r === r), s = run(rm, st), today = rm.filter(m => sameDay(m.t, now || Date.now())), tw = today.filter(m => win(m, st)).length;
+    // mode: auto follows your last trial; duo implies killer, squad implies survivor
+    let mode = o.mode === 'auto' ? (last ? modeOf(last) : 'solo') : o.mode;
+    let r = mode === 'duo' ? 'k' : mode === 'squad' ? 's' : o.role === 'auto' ? (last ? last.r : (st.settings.main.role || 'k')) : o.role;
+    if (o.mode === 'auto' && o.role !== 'auto' && last && last.r !== o.role) { r = o.role; mode = 'solo'; }
+    const rm = mode === 'squad' ? squadOf(ms, st.settings.squad.names) : stream(ms, r, mode), today = rm.filter(m => sameDay(m.t, now || Date.now())), tw = today.filter(m => win(m, st)).length;
+    const c = st.settings.last[r], s = mode === 'solo' ? charStreak(data, c) : run(rm, st); // solo: the selected character's streak
     const ch = st.challenges.find(c => c.id === st.active);
-    return { r, c: st.settings.last[r], s, tw, tl: today.length - tw, ch: (o.chal && ch) ? { name: chName(ch), p: progress(ch, data), type: ch.type } : null, o };
+    return { r, mode, duo: st.settings.duo, squad: st.settings.squad, me: st.settings.name, c, s, tw, tl: today.length - tw, ch: (o.chal && ch) ? { name: chName(ch), p: progress(ch, data), type: ch.type } : null, o };
   }
   /* opts.portrait(id) -> image URL for a character portrait (the OBS page uses the local server, the app uses its cache).
      opts.wesker = the Wesker easter egg is on, so the default look wins over the main's theme. */
@@ -162,15 +229,22 @@
     opts = opts || {};
     const v = overlayModel(data);
     const l2 = [v.o.best ? 'Best ' + v.s.best : '', v.o.today ? 'Today ' + v.tw + '–' + v.tl : ''].filter(Boolean).join(' · ');
-    const u = uroboros(data, v.o.role === 'auto' ? null : v.o.role);
+    const u = v.mode === 'solo' ? uroboros(data, v.o.role === 'auto' ? null : v.o.role) : { on: false };
+    const mini = id => { const src = opts.portrait && opts.portrait(id); return src ? `<img class="mini" alt="" src="${esc(src)}">` : ''; };
     const pic = id => { const src = opts.portrait && opts.portrait(id); return src ? `<img class="op" alt="" src="${esc(src)}">` : ''; };
     if (u.on) {
       const tend = Array.from({ length: 7 }, (_, i) => `<path class="tn" style="--i:${i}" d="M${8 + i * 66} 100C${20 + i * 66} ${70 - i % 3 * 12} ${-4 + i * 66} ${46 + i % 2 * 14} ${18 + i * 66} ${10 + i % 3 * 8}"/>`).join('');
       return `<div class="ov uro" style="--lv:${u.level.toFixed(2)}"><svg class="tendrils" viewBox="0 0 460 100" preserveAspectRatio="none" aria-hidden="true">${tend}</svg><span class="og">${pic(WESKER)}<svg viewBox="0 0 220 220" aria-hidden="true">${gaugeSVG(u.streak, uid || 'ov', { prev: prev && prev.uro ? prev.n : undefined })}</svg></span><div><div class="t">Uroboros</div><div class="l2">The Mastermind · ${u.streak} in a row${v.o.best ? ' · best ' + v.s.best : ''}</div></div></div>`;
     }
     const pal = T.active(data.state.settings, { wesker: opts.wesker });
-    const style = pal.wesker ? '' : ` style="--acc:${pal.a};--acc2:${pal.a2};--sec:${pal.b}"`;
-    return `<div class="ov${pal.wesker ? '' : ' themed'}"${style}><span class="og">${pic(v.c)}<svg viewBox="0 0 220 220" aria-hidden="true">${gaugeSVG(v.s.cur, uid || 'ov', { prev: prev && !prev.uro && prev.r === v.r ? prev.n : undefined, pal, see: !!opts.portrait })}</svg></span><div><div class="t">${R.ROLE[v.r]} win streak</div>${l2 ? `<div class="l2">${l2}</div>` : ''}</div></div>`;
+    const style = pal.wesker ? '' : ` style="--acc:${pal.a};--acc2:${pal.a2};--sec:${pal.b}"`, fdbd = pal.font === 'dbd' ? ' fdbd' : '';
+    const me = v.me || 'You';
+    const title = v.mode === 'duo' ? '2v8 duo streak' : v.mode === 'squad' ? 'Squad escape streak' : R.cname(v.c) + ' streak';
+    const who = v.mode === 'duo' ? `<div class="who"><span>${esc(me)} &amp; ${esc(v.duo.name || 'partner')}</span></div><div class="who2">${esc(R.cname(v.c).replace(/^The /, ''))} + ${esc(R.cname(v.duo.c).replace(/^The /, ''))}</div>`
+      : v.mode === 'squad' ? `<div class="who"><span>${esc([me].filter(Boolean).concat(squadNames(v.squad.names)).slice(0, 4).join(' · '))}</span></div>` : '';
+    // 2v8: both killers peek out from behind the ring, one each side
+    const behind = v.mode === 'duo' ? ['k1', 'k2'].map((cls, i) => { const src = opts.portrait && opts.portrait(i ? v.duo.c : v.c); return src ? `<img class="pk ${cls}" alt="" src="${esc(src)}">` : `<span class="pk ${cls} none"></span>`; }).join('') : '';
+    return `<div class="ov ${v.mode}${pal.wesker ? '' : ' themed'}${fdbd}"${style}><span class="og${v.mode === 'duo' ? ' duo' : ''}">${behind}${v.mode === 'duo' ? '' : pic(v.c)}<svg viewBox="0 0 220 220" aria-hidden="true">${gaugeSVG(v.s.cur, uid || 'ov', { prev: prev && !prev.uro && prev.r === v.r && prev.mode === v.mode ? prev.n : undefined, pal, see: !!opts.portrait && v.mode !== 'duo' })}</svg></span><div><div class="t">${title}</div>${who}${l2 ? `<div class="l2">${l2}</div>` : ''}</div></div>`;
   }
 
   /* "For you": suggestions tailored to the player's main role. Each item: { text, sub, go, char?, adept? }.
@@ -178,10 +252,10 @@
   function suggest(data, feeds, now) {
     const st = data.state, m = st.settings.main, r = m.role; if (!r) return [];
     now = now || Date.now();
-    const out = [], ms = data.matches.filter(x => x.r === r), role = R.ROLE[r].toLowerCase();
+    const out = [], ms = stream(data.matches, r, 'solo'), role = R.ROLE[r].toLowerCase();
     const main = m.id && R.CH[m.id] ? m.id : null;
     if (main) {
-      const mm = ms.filter(x => x.c === main), cur = run(mm, st).cur, goal = (Math.floor(cur / 5) + 1) * 5;
+      const cur = charStreak(data, main).cur, goal = (Math.floor(cur / 5) + 1) * 5;
       if (!st.adepts[main]) out.push({ text: `Adept ${R.cname(main)}`, sub: r === 'k' ? 'Get a 4K with Adept on, using only their own perks.' : 'Escape with Adept on, using only their own perks.', go: 'log', char: main, adept: true });
       out.push({ text: `${goal} in a row as ${R.cname(main)}`, sub: cur ? `You're on ${cur}. ${goal - cur} to go.` : (r === 'k' ? 'Start a streak with your main.' : 'Start an escape streak with your main.'), go: 'log', char: main });
     }
@@ -205,6 +279,6 @@
     return out.slice(0, 5);
   }
 
-  const L = { esc, suggest, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, gaugeSVG, overlayModel, overlayHTML };
+  const L = { esc, suggest, stream, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, gaugeSVG, overlayModel, overlayHTML };
   if (typeof module === 'object' && module.exports) module.exports = L; else root.UroLogic = L;
 })(typeof self !== 'undefined' ? self : this);

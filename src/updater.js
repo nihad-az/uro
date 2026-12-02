@@ -1,7 +1,7 @@
 /* Updates. When a new version is released on GitHub:
    - Installed Windows (Setup .exe) and Linux AppImage: electron-updater downloads it in the background,
      then Uro shows "Restart to update" and installs it on restart.
-   - Portable zips, and macOS until the app is signed by Apple (macOS refuses to auto-install unsigned apps):
+   - Portable zips:
      Uro shows "Uro X is out" with a Download button to the download page.
    Checks on start and every 6 hours. */
 const SIX_HOURS = 6 * 60 * 60 * 1000;
@@ -38,7 +38,7 @@ function start({ app, repo, downloadPage, onState, fetchImpl }) {
       auto.on('update-available', i => onState({ state: 'downloading', version: i.version, pct: 0 }));
       auto.on('download-progress', p => onState({ state: 'downloading', pct: Math.round(p.percent || 0) }));
       auto.on('update-downloaded', i => onState({ state: 'ready', version: i.version }));
-      auto.on('error', () => { if (!manual) fallback(); }); // portable zip, unsigned Mac, no network…
+      auto.on('error', () => { if (!manual) fallback(); }); // portable zip, no network…
     } catch (_) { auto = null; }
   }
   const check = () => { if (auto && !manual) auto.checkForUpdates().catch(() => fallback()); else fallback(); };

@@ -1,14 +1,14 @@
 /* Uro stats worker.
    POST /ping   { id, v, os }  from the app, once a day; upserts the install (no IP or anything else is stored)
    GET  /stats  -> { downloads, players, active30, active1, os: {win32, darwin, linux}, updated }
-               downloads = all Uro files downloaded from your GitHub releases (installer, zips, dmg, AppImage),
+               downloads = all Uro files downloaded from your GitHub releases (installer, zips, AppImage; Mac files of older releases too),
                players = installs that ever pinged, active30 / active1 = pinged in the last 30 days / 24 hours.
    Answers are cached for 10 minutes so the site can call it on every page view. */
 const DAY = 864e5;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const VER = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 const OS = ['win32', 'darwin', 'linux', 'other'];
-const FILES = /\.(exe|zip|dmg|AppImage)$/i; // not the .yml / .blockmap files the updater reads
+const FILES = /\.(exe|zip|dmg|AppImage)$/i; // dmg: Mac builds of older releases still count // not the .yml / .blockmap files the updater reads
 
 export function validPing(b) {
   return !!b && typeof b === 'object' && ID.test(String(b.id)) && VER.test(String(b.v)) && OS.includes(b.os);

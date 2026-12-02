@@ -1,7 +1,7 @@
-# Builds Uro for Windows, macOS and Linux and attaches the files to a GitHub release.
+# Builds Uro for Windows and Linux and attaches the files to a GitHub release.
 # The latest*.yml and .blockmap files are what installed copies of Uro read to update themselves.
-# Push a tag like v0.8.0 (git tag v0.8.0 && git push --tags) and the six downloads appear on the release:
-#   Uro-Setup-0.8.0.exe, Uro-0.8.0-win-x64.zip, Uro-0.8.0-mac.dmg, Uro-0.8.0-mac.zip,
+# Push a tag like v0.8.0 (git tag v0.8.0 && git push --tags) and the four downloads appear on the release:
+#   Uro-Setup-0.8.0.exe, Uro-0.8.0-win-x64.zip,
 #   Uro-0.8.0-linux-x64.AppImage, Uro-0.8.0-linux-x64.zip  (the names the website links to)
 name: release
 on:
@@ -18,8 +18,6 @@ jobs:
         include:
           - os: windows-latest
             target: --win
-          - os: macos-latest
-            target: --mac
           - os: ubuntu-latest
             target: --linux
     runs-on: ${{ matrix.os }}
@@ -39,7 +37,6 @@ jobs:
           files: |
             dist/*.exe
             dist/*.zip
-            dist/*.dmg
             dist/*.AppImage
             dist/*.yml
             dist/*.blockmap
