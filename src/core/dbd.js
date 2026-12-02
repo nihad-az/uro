@@ -1,9 +1,11 @@
 /* Game data for the Builds and Shrine tabs, from the community API at dbd.tricky.lol
    (perks, items, add-ons, killer powers, the current Shrine of Secrets). Data is cached on this PC for a day;
    the shrine is checked daily and right after it's due to reset. Icons come from the DBD Wiki (see icons.js). */
-const fs = require('fs');
-const path = require('path');
-const R = require('./shared/roster.js');
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'dbd', function (require) {
+const R = require('../shared/roster.js');
 
 const API = 'https://dbd.tricky.lol/api/';
 const SOURCE = { name: 'dbd.tricky.lol', url: 'https://dbd.tricky.lol/' };
@@ -60,35 +62,35 @@ function shape(raw) {
   return { perks: P, items: I, addons: A, powers, chars: charId };
 }
 
-const { randomBuild } = require('./shared/builds.js');
+const { randomBuild } = require('../shared/builds.js');
 
 /* ---------- fetching + caching ---------- */
 class Dbd {
-  constructor(dir, fetchImpl) { this.dir = dir; this.fetch = fetchImpl; this.file = path.join(dir, 'dbd-data.json'); this.data = null; this.busy = null; }
+  constructor(sys, dir) { this.sys = sys; this.dir = dir; this.file = sys.join(dir, 'dbd-data.json'); this.data = null; this.busy = null; }
   async get(url) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
     try {
-      const r = await this.fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: ctl.signal });
+      const r = await this.sys.fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: ctl.signal, timeout: 20000 });
       if (!r.ok) throw new Error(r.status === 403 || r.status === 503 ? 'dbd.tricky.lol is busy right now. Try again in a bit.' : 'dbd.tricky.lol answered ' + r.status);
       return await r.json();
     } catch (e) { if (e.name === 'AbortError') throw new Error('dbd.tricky.lol took too long to answer.'); if (/fetch failed|ENOTFOUND|ECONN/i.test(e.message)) throw new Error('No internet connection.'); throw e; }
     finally { clearTimeout(t); }
   }
-  cached() {
+  async cached() {
     if (this.data) return this.data;
-    try { const j = JSON.parse(fs.readFileSync(this.file, 'utf8')); if (j && j.data && j.t) this.data = j; } catch (_) { /* none yet */ }
+    try { const j = JSON.parse(await this.sys.read(this.file)); if (j && j.data && j.t) this.data = j; } catch (_) { /* none yet */ }
     return this.data;
   }
   /* Game data, refreshed once a day. Falls back to yesterday's copy if the API is down. */
   async load(force) {
-    const c = this.cached();
+    const c = await this.cached();
     if (c && !force && Date.now() - c.t < DAY) return c;
     if (this.busy) return this.busy;
     this.busy = (async () => {
       try {
         const [perks, items, addons, characters] = await Promise.all(['perks', 'items', 'addons', 'characters'].map(x => this.get(API + x)));
         const out = { t: Date.now(), data: shape({ perks, items, addons, characters }), error: null };
-        fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(this.file + '.tmp', JSON.stringify(out)); fs.renameSync(this.file + '.tmp', this.file);
+        await this.sys.write(this.file, JSON.stringify(out));
         this.data = out; return out;
       } catch (e) { if (c) return { ...c, error: e.message }; throw e; }
       finally { this.busy = null; }
@@ -103,4 +105,5 @@ class Dbd {
   }
 }
 
-module.exports = { Dbd, shape, describe, randomBuild, norm, SOURCE };
+  return { Dbd, shape, describe, randomBuild, norm, SOURCE };
+});

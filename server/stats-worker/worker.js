@@ -8,7 +8,7 @@ const DAY = 864e5;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const VER = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 const OS = ['win32', 'darwin', 'linux', 'other'];
-const FILES = /\.(exe|zip|dmg|AppImage)$/i; // dmg: Mac builds of older releases still count // not the .yml / .blockmap files the updater reads
+const FILES = /\.(exe|zip|dmg|AppImage|deb)$/i; // dmg: Mac builds of older releases still count // not the .yml / .blockmap files the updater reads
 
 export function validPing(b) {
   return !!b && typeof b === 'object' && ID.test(String(b.id)) && VER.test(String(b.v)) && OS.includes(b.os);

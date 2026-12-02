@@ -139,7 +139,7 @@
     if (REL.statsApi) { const r = await fetch(REL.statsApi.replace(/\/$/, '') + '/stats'); if (r.ok) return r.json(); }
     if (REL.repo) { // no worker yet: add up the GitHub release downloads directly
       const r = await fetch(`https://api.github.com/repos/${REL.repo}/releases?per_page=100`);
-      if (r.ok) { let n = 0; for (const rel of await r.json()) for (const a of rel.assets || []) if (/\.(exe|zip|dmg|AppImage)$/i.test(a.name)) n += a.download_count || 0; return { downloads: n }; }
+      if (r.ok) { let n = 0; for (const rel of await r.json()) for (const a of rel.assets || []) if (/\.(exe|zip|dmg|AppImage|deb)$/i.test(a.name)) n += a.download_count || 0; return { downloads: n }; }
     }
     return null;
   }

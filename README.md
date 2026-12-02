@@ -1,6 +1,6 @@
 # Uro
 
-Dead by Daylight streak, adept and challenge tracker by **UroWesk**, for Windows.
+Dead by Daylight streak, adept and challenge tracker by **UroWesk**, for Windows and Linux.
 
 - **Streaks:** win streaks for killer and survivor, per character, today's record.
 - **Adepts:** all 45 killers and 55 survivors, synced automatically from Steam.
@@ -11,33 +11,33 @@ Dead by Daylight streak, adept and challenge tracker by **UroWesk**, for Windows
 
 Uro never reads game memory, never changes game files and never talks to Behaviour's servers. It reads your public Steam achievements. It isn't affiliated with or endorsed by Behaviour Interactive.
 
+Since 0.12 Uro is a **Rust** app ([Tauri](https://tauri.app)): it uses the web view your computer already has (WebView2 on Windows, WebKitGTK on Linux) instead of shipping a whole browser like Electron did. Same app, a much smaller download and far less memory. It can **start with your computer** in the tray, so hotkeys, alerts and the OBS overlay are ready before you open DBD.
+
 ---
 
-## 1. Run it (first time)
+## 1. Run it from the source (to work on Uro)
 
-1. Install **Node.js LTS** from https://nodejs.org (accept the defaults).
-2. Unzip this folder somewhere, for example `C:\Uro`.
-3. Open the folder, click the address bar, type `cmd` and press Enter.
-4. In the window that opens, run:
+1. Install **Node.js LTS** (https://nodejs.org) and **Rust** (https://rustup.rs).
+2. Windows: that's all (WebView2 is built into Windows 10 and 11). Linux (Ubuntu/Debian):
+   `sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential`
+3. In the project folder:
 
 ```
 npm install
-npm start
+npm run dev
 ```
 
-Uro opens. `npm install` is only needed once.
+The first `npm run dev` compiles Rust for a few minutes; after that it starts in seconds.
 
-## 2. Build the installer for urowesk.com
+## 2. Build it yourself (optional)
 
 ```
-npm run dist
+npm run build
 ```
 
-This creates `dist\Uro-Setup-0.1.0.exe`. Upload that file to urowesk.com as the download.
+The installer ends up in `src-tauri/target/release/bundle/` (`nsis/` on Windows; `appimage/` and `deb/` on Linux). Normally you don't need this: GitHub builds every release for you (see "Releasing" below).
 
-> Windows SmartScreen will warn people about an unsigned installer ("Windows protected your PC"). To remove the warning, buy a code-signing certificate and add it to the `build` settings in `package.json`. Until then, people click **More info › Run anyway**.
-
-To release an update, raise `"version"` in `package.json` and run `npm run dist` again.
+> Windows SmartScreen warns about an unsigned installer ("Windows protected your PC"); people click **More info › Run anyway**. A code-signing certificate removes that.
 
 ## Website (urowesk.com)
 
@@ -56,14 +56,41 @@ Upload everything in `site/` to your host (Netlify, Cloudflare Pages, GitHub Pag
 
 ## Updates (Uro updates itself)
 
-Every copy of Uro checks GitHub for a newer release when it starts and every 6 hours.
+**Your data carries over.** Everything (logs, name, main, theme, adepts, streaks, Steam link, settings) is in `uro-data.json` in `%APPDATA%\Uro` (Linux: `~/.config/Uro`), outside the program folder, so updates and reinstalls never touch it. This is the same folder the Electron versions used, so moving to 0.12 keeps everything. The first time a new version starts, it keeps a copy of the file as it was (`uro-data from 0.11.0.json`, newest 3 kept), and daily log backups stay in Documents › Uro Backups.
 
-- **Windows installer (.exe) and Linux AppImage:** the update downloads in the background, a bar says "Uro 0.9.0 is ready · Restart to update", and it installs on restart (or next time Uro closes).
-- **Portable zips:** the bar says "Uro 0.9.0 is out · Download" and opens the download page.
+Every copy of Uro checks for a newer release when it starts and every 6 hours.
 
-**One-time setup:** make the GitHub repo (public), then set its name in two places: `src/config.js` (`repo`) and `package.json` → `build.publish` (`owner`, `repo`).
+- **Windows installer and Linux AppImage:** the update downloads in the background, a bar says "Uro 0.12.1 is ready · Restart to update", and it installs when you click it. Updates are **signed**: Uro only installs files signed with your key.
+- **Portable .exe and .deb:** the bar says "Uro 0.12.1 is out · Download" and opens the download page.
+- **Electron copies (0.11 and older)** update to 0.12 the usual way: each release also carries the `latest.yml` files their updater reads. The new installer then closes the old Uro, saves a copy of the data to Documents › Uro Backups, uninstalls the old program (the data folder stays) and switches "start with Windows" on, like the ticked box in a fresh install.
 
-**Shipping an update:** change `"version"` in `package.json` (e.g. 0.9.0), commit, then `git tag v0.9.0 && git push --tags`. The workflow builds Windows and Linux and publishes the release, including the `latest*.yml` files the app reads. Within a few hours every open copy of Uro sees it. Also bump `version` in `site/js/release.js` so the site links the new files.
+### One-time setup: the update signing key
+
+Do this once, before your first Rust release (the build stops without it):
+
+1. Make a key pair on your computer (pick a password and keep it):
+   ```
+   npx @tauri-apps/cli signer generate -w ~/.tauri/uro.key
+   ```
+   It prints a **public key** and saves the **private key** in `~/.tauri/uro.key` (on Windows `C:\Users\<you>\.tauri\uro.key`).
+2. Paste the public key into `src-tauri/tauri.conf.json` → `plugins.updater.pubkey` (replace `PASTE_YOUR_UPDATER_PUBLIC_KEY_HERE`), commit and push.
+3. On GitHub: repo › **Settings › Secrets and variables › Actions › New repository secret**, twice:
+   - `TAURI_SIGNING_PRIVATE_KEY`: the whole content of `uro.key`
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: your password
+
+Keep `uro.key` safe and private (a password manager is good). If you lose it, installed copies can't update anymore and people would have to download Uro again.
+
+### Releasing
+
+1. Change `"version"` in `package.json` (e.g. `0.12.1`), commit and push.
+2. **Test release first (recommended):** `git tag v0.12.1-test1 && git push origin v0.12.1-test1`. GitHub builds it and publishes a **pre-release**: nobody gets it automatically. Download the installer from the Releases page and try it.
+3. **Release for everyone:** `git tag v0.12.1 && git push origin v0.12.1`. Within a few hours every copy of Uro sees it, and the website's download buttons switch to it by themselves.
+
+## Start with the computer
+
+- **Windows:** the installer's last page has **Start Uro when Windows starts (in the tray)**, ticked. It's the `Uro` value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; updates leave it as it is, the uninstaller removes it.
+- **Linux:** no installer, so the first start of the AppImage or .deb switches it on (`~/.config/autostart/uro.desktop`) and says so.
+- Either way it's in **Settings › This computer**, next to **Closing the window keeps Uro running in the tray**. Right-click the tray icon to quit.
 
 ## Keeping the website up to date by itself
 
@@ -72,8 +99,8 @@ Every copy of Uro checks GitHub for a newer release when it starts and every 6 h
 
 ## Download and player counts on the site
 
-- **Downloads** are counted by GitHub for every release file. The site adds them up (installer, zips, AppImage; not the updater's .yml files). With just `repo` set in `site/js/release.js`, this works with no server. Note that auto-updates download the installer too, so the number includes updates.
-- **Players** need a tiny server, because only the app knows it's being used. `server/stats-worker` is a Cloudflare Worker (the free plan is plenty). Once a day each copy of Uro sends it a random install ID, its version and the OS, nothing else. Players can turn this off under Connections › Player count.
+- **Downloads** are counted by GitHub for every release file. The site adds them up (installers, portable .exe, AppImage, .deb; not the update files). With just `repo` set in `site/js/release.js`, this works with no server. Note that auto-updates download the installer too, so the number includes updates.
+- **Players** need a tiny server, because only the app knows it's being used. `server/stats-worker` is a Cloudflare Worker (the free plan is plenty). Once a day each copy of Uro sends it a random install ID, its version and the OS, nothing else. Players can turn this off under Settings › Player count.
 
 Deploy the worker (one time, about 5 minutes):
 
@@ -86,18 +113,18 @@ wrangler d1 execute uro-stats --remote --file=schema.sql
 wrangler deploy                       # prints the URL, e.g. https://uro-stats.yourname.workers.dev
 ```
 
-Then put that URL in `src/config.js` (`statsApi`, so the app pings it) and in `site/js/release.js` (`statsApi`, so the site shows "players this month" and "players all time"). Optional: `wrangler secret put GITHUB_TOKEN` (a token with no scopes) raises GitHub's rate limit for the download count. The counts are cached for 10 minutes.
+Then put that URL in `src/core/config.js` (`statsApi`, so the app pings it) and in `site/js/release.js` (`statsApi`, so the site shows "players this month" and "players all time"). Optional: `wrangler secret put GITHUB_TOKEN` (a token with no scopes) raises GitHub's rate limit for the download count. The counts are cached for 10 minutes.
 
 ## Builds for Windows and Linux
 
-Uro is for Windows and Linux only (no Mac version). `npm run dist:win` and `npm run dist:linux` each build on their own system. Easiest: push the project to GitHub and tag a release (`git tag v0.11.0 && git push --tags`). `.github/workflows/release.yml` builds both and attaches the four files to the release:
+Uro is for Windows and Linux only (no Mac version). `.github/workflows/release.yml` builds both when you push a tag and attaches the files to the release:
 
 | System | Files |
 | --- | --- |
-| Windows | `Uro-Setup-0.8.0.exe` (installer), `Uro-0.8.0-win-x64.zip` (portable) |
-| Linux | `Uro-0.8.0-linux-x64.AppImage`, `Uro-0.8.0-linux-x64.zip` |
+| Windows | `Uro_0.12.0_x64-setup.exe` (installer), `Uro_0.12.0_x64_portable.exe` (no install) |
+| Linux | `Uro_0.12.0_amd64.AppImage`, `Uro_0.12.0_amd64.deb` |
 
-The builds aren't code-signed, so Windows SmartScreen warns on first launch (the download page explains how to get past it). Signing certificates can be added to the workflow later.
+plus `.sig` signatures and the update files (`latest.json`, `latest.yml`, `latest-linux.yml`).
 
 ## 3. Connect Steam (adepts)
 
@@ -146,8 +173,9 @@ Everything is saved in `%APPDATA%\Uro\uro-data.json`. **Data › Copy backup** g
 ## Develop
 
 ```
-npm test        # runs the tests (no extra packages needed)
-npm start       # runs the app
+npm test           # the app's logic: streaks, storage, backups, feeds, updates... (Node, no packages needed)
+npm run test:rust  # the Rust parts that need no downloads: overlay server, file safety, start with the computer
+npm run dev        # runs the app
 ```
 
 Open `src/renderer/index.html` in a normal browser to work on the interface in preview mode.
@@ -155,19 +183,20 @@ Open `src/renderer/index.html` in a normal browser to work on the interface in p
 Project layout:
 
 ```
-src/main.js          window, hotkeys, Steam sync, feeds, notifications, overlay server wiring
-src/preload.js       the only bridge between the window and the PC
-src/store.js         local JSON storage
-src/steam.js         Steam achievement sync and adept matching
-src/server.js        local OBS overlay server (127.0.0.1 only)
-src/social.js        UroWesk's YouTube uploads and Twitch live checks
-src/dbd.js / icons.js  game data (dbd.tricky.lol) and icons (DBD Wiki) for the Randomizer and Shrine
-src/backups.js       dated log backups in Documents › Uro Backups
-src/feeds.js         codes (DBD Coupons) and queue times (Dead by Queue)
-src/shared/          roster and streak/challenge logic, shared by app and overlay
-src/renderer/        the app interface (red glow, veins and Wesker eye glint in bg.js)
+src/renderer/        the app window (red glow, veins and Wesker eye glint in bg.js)
+src/core/            Uro's engine, running inside the window:
+  core.js              what the Electron main process used to do: hotkeys, Steam, feeds, Shrine, backups, updates
+  tauri.js             the bridge to the Rust side (window.uro)
+  store.js             local JSON storage           steam.js     Steam adept sync
+  feeds.js             codes and queue times        social.js    UroWesk uploads and live alerts
+  dbd.js / icons.js    game data and icons          portraits.js character portraits
+  backups.js / xlsx.js dated backups + spreadsheets updater.js / usage.js
+src/shared/          roster and streak/challenge logic, shared by app, overlay and website demo
 src/overlay/         the OBS overlay page
-test/run.js          tests
+src-tauri/           the Rust app: tray, start with the computer, files, web requests, notifications,
+  src/main.rs          global hotkeys, updates (Tauri); tauri.conf.json; nsis/hooks.nsh (installer)
+  uro-sys/             overlay server, file safety, autostart, base64 (standard library only)
+test/run.js          tests (test/node-sys.js stands in for the Rust side)
 ```
 
 When Behaviour adds a character, add them to the **end** of the list in `src/shared/roster.js`.
@@ -194,6 +223,14 @@ On first launch Uro asks **Who do you main?** Killer, Survivor, or keep the defa
 - **Default:** no main keeps the Wesker look with his quotes. Picking The Mastermind as main also keeps it.
 
 **Easter eggs.** Click the URO sunglasses seven times quickly (in the app or on the website) for 7 seconds of Uroboros mode, with any theme, custom ones included; then it eases back to your own look. And picking The Mastermind in the Log dropdown still triggers Uroboros mode, whatever your theme.
+
+## New in 0.12
+
+- **Rust instead of Electron** (Tauri): a much smaller download, far less memory, same app and same data.
+- **Starts with your computer**, in the tray: a ticked checkbox in the installer, and Settings › This computer.
+- **Tray:** closing the window keeps Uro running (hotkeys, alerts, overlay); right-click the tray icon to quit.
+- **Moving over is automatic:** Electron copies update to 0.12 by themselves; logs, name, main and settings stay.
+- New downloads: a portable `.exe` for Windows and a `.deb` for Ubuntu/Debian (the zips are gone).
 
 ## New in 0.11
 

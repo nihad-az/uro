@@ -1,42 +1,110 @@
-# Builds Uro for Windows and Linux and attaches the files to a GitHub release.
-# The latest*.yml and .blockmap files are what installed copies of Uro read to update themselves.
-# Push a tag like v0.8.0 (git tag v0.8.0 && git push --tags) and the four downloads appear on the release:
-#   Uro-Setup-0.8.0.exe, Uro-0.8.0-win-x64.zip,
-#   Uro-0.8.0-linux-x64.AppImage, Uro-0.8.0-linux-x64.zip  (the names the website links to)
+# Builds Uro (Rust + Tauri) for Windows and Linux when you push a version tag, and publishes a GitHub release.
+#   git tag v0.12.0 && git push origin v0.12.0         -> a normal release: everyone's Uro updates to it
+#   git tag v0.12.0-test1 && git push origin v0.12.0-test1  -> a pre-release: nobody updates to it automatically,
+#                                                              download it from the Releases page to try it first
+# The release gets:
+#   Uro_<v>_x64-setup.exe      Windows installer (+ .sig)     Uro_<v>_x64_portable.exe  Windows, no install
+#   Uro_<v>_amd64.AppImage     Linux, runs anywhere (+ .sig)  Uro_<v>_amd64.deb         Ubuntu / Debian
+#   latest.json                Uro's own updater (0.12+)
+#   latest.yml, latest-linux.yml  the old Electron Uro's updater: moves those copies over to this version
+# Needs two repository secrets (see README, "Updates"): TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 name: release
+
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+        working-directory: src-tauri/uro-sys
+
   build:
+    needs: test
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            target: --win
-          - os: ubuntu-latest
-            target: --linux
+            name: windows
+          - os: ubuntu-22.04 # the oldest supported Ubuntu, so the AppImage and .deb run on newer ones too
+            name: linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm test
-      - run: npx electron-builder ${{ matrix.target }} --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned builds; see README to add signing later
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
         with:
+          workspaces: src-tauri
+      - name: Linux build tools
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf build-essential file
+      - run: npm ci || npm install
+      - name: Build
+        run: npx tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Collect the files (Windows)
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          mkdir out
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe src-tauri/target/release/bundle/nsis/*-setup.exe.sig out/
+          v=$(node -p "require('./package.json').version")
+          exe=$(ls src-tauri/target/release/*.exe | grep -iv -e setup -e uninstall | head -1)
+          cp "$exe" "out/Uro_${v}_x64_portable.exe"
+          ls -la out
+      - name: Collect the files (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          mkdir out
+          cp src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/appimage/*.AppImage.sig out/
+          cp src-tauri/target/release/bundle/deb/*.deb out/
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uro-${{ matrix.name }}
+          path: out/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: node scripts/release-files.js dist "${{ github.ref_name }}" "${{ github.repository }}"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Uro ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/*.exe
-            dist/*.zip
             dist/*.AppImage
-            dist/*.yml
-            dist/*.blockmap
+            dist/*.deb
+            dist/*.sig
+            dist/latest.json
+            dist/latest.yml
+            dist/latest-linux.yml

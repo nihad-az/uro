@@ -115,7 +115,7 @@ home=f'''
     {mark.replace('id="mark"','id="mark"').replace('aria-label="Uro"','aria-label="Uro: click the sunglasses"')}
     <p class="lead">The Dead by Daylight tracker from the channel. Win streaks, adepts, codes, queue times and an OBS overlay, in a Resident Evil 5 style menu.</p>
     <div class="row" style="margin-top:22px"><a class="btn red" data-dl href="uro/download.html">Download</a><a class="btn" href="uro/index.html">{I['eye']}See features</a></div>
-    <p class="hint">Free · Windows and Linux · <span data-version>v0.11.0</span></p>
+    <p class="hint">Free · Windows and Linux · <span data-version>v0.12.0</span></p>
     <div class="counts" data-stats hidden><span data-stat-wrap hidden><b data-stat="downloads">0</b><small>downloads</small></span><span data-stat-wrap hidden><b data-stat="active30">0</b><small>players this month</small></span><span data-stat-wrap hidden><b data-stat="players">0</b><small>players all time</small></span></div>
   </div>
   <div class="window"><div class="bar"><i></i><i></i><i></i><span>Uro</span><b>Live · sample data</b></div><div class="screen static" data-scene="log"></div></div>
@@ -148,7 +148,7 @@ uro=f'''
     <h1 style="margin-top:14px;font-size:clamp(40px,4.6vw,66px)">Every streak.<br>Every adept.<br><em>One app.</em></h1>
     <p class="lead">Uro tracks your win streaks, adepts, codes and queue times, and puts your streak on stream. Free, runs on your computer, no account.</p>
     <div class="row" style="margin-top:22px"><a class="btn red" data-dl href="download.html">Download</a><a class="btn" href="download.html#all">All systems</a></div>
-    <p class="hint">Windows · Linux · <span data-version>v0.11.0</span></p>
+    <p class="hint">Windows · Linux · <span data-version>v0.12.0</span></p>
     <div class="counts" data-stats hidden><span data-stat-wrap hidden><b data-stat="downloads">0</b><small>downloads</small></span><span data-stat-wrap hidden><b data-stat="active30">0</b><small>players this month</small></span><span data-stat-wrap hidden><b data-stat="players">0</b><small>players all time</small></span></div>
   </div>
   <div>
@@ -188,8 +188,8 @@ uro=f'''
 # ---------- download ----------
 def plat(key,name,steps): return f'<section class="card plat reveal" data-os="{key}"><h3>{name}</h3><p class="note"></p><div class="fl"></div><details class="more"><summary>First launch</summary><ol class="steps">{steps}</ol></details></section>'
 plats=''.join([
- plat('win','Windows','<li>Run <code>Uro-Setup.exe</code>. If SmartScreen says it protected your PC, click <b>More info</b>, then <b>Run anyway</b> (Uro isn\'t code-signed yet).</li><li>Or unzip the portable <code>.zip</code> anywhere and run <code>Uro.exe</code>.</li>'),
- plat('linux','Linux','<li>Make the AppImage executable: <code>chmod +x Uro-*.AppImage</code>, then run it.</li><li>Or unzip the <code>.zip</code> and run <code>./uro</code>.</li><li>Some distros need <code>libfuse2</code> for AppImages.</li>')])
+ plat('win','Windows','<li>Run the installer. If SmartScreen says it protected your PC, click <b>More info</b>, then <b>Run anyway</b> (Uro isn\'t code-signed yet).</li><li>On the last page, leave <b>Start Uro when Windows starts</b> ticked to have it ready in the tray, hotkeys and all.</li><li>Or run the portable <code>.exe</code> from anywhere, nothing to install.</li><li>Already have an older Uro? The installer moves you over: your logs and settings stay.</li>'),
+ plat('linux','Linux','<li>Make the AppImage executable: <code>chmod +x Uro_*.AppImage</code>, then run it.</li><li>On Ubuntu or Debian you can install the <code>.deb</code> instead: <code>sudo apt install ./Uro_*.deb</code>.</li><li>Uro starts with your computer, in the tray. Turn it off in Settings › This computer.</li><li>Some distros need <code>libfuse2</code> for AppImages.</li>')])
 shots=[('log','wide','Log','One-click logging, the liquid streak ring, today and your last trials.'),
  ('streaks','','Streaks','Every killer\'s current and best streak, including the ones you brought in.'),
  ('squads','','Squads','A streak for each group of teammates.'),
@@ -208,13 +208,15 @@ faq=[('Is Uro free?','Yes. It\'s a free fan project from the UroWesk channel.'),
  ('Does it touch the game or my DBD account?','No. You log trials yourself (one click or a hotkey), adepts come from your public Steam achievements, and codes and queue times come from DBD Coupons and Dead by Queue.'),
  ('Does it work for console players?','Uro runs on your computer, so you can log console games by hand. Steam adept sync and the in-game hotkeys are for PC.'),
  ('Is there a Mac version?','No. Uro is for Windows and Linux. On Linux, DBD runs through Steam with Proton and Uro sits alongside it.'),
- ('How do updates work?','Uro checks for a new version when it starts and every few hours. The Windows installer and the Linux AppImage download it in the background and install it when you restart Uro. Portable zips show a message with a download link.'),
+ ('How do updates work?','Uro checks for a new version when it starts and every few hours. The Windows installer and the Linux AppImage download it in the background and install it when you restart Uro. The portable .exe and the .deb show a message with a download link.'),
  ('What does Uro send?','Once a day: a random install ID, the Uro version and your OS, so the site can show how many people play. No name, Steam info or matches. Turn it off in Settings › Player count.'),
+ ('Why is Uro so much smaller now?','Since 0.12 Uro is built with Rust and uses the web view your computer already has, instead of carrying a whole browser. A much smaller download, far less memory, same app.'),
+ ('Can it start with my computer?','Yes, in the tray, so your hotkeys, alerts and OBS overlay are ready when you open DBD. It\'s a checkbox in the installer and in Settings › This computer.'),
  ('Why does my computer warn me?','Uro isn\'t code-signed yet, so Windows SmartScreen warns the first time. The First launch steps get you past it.')]
 faqs=''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q,a in faq)
 dl=f'''
 <section class="card edge reveal in split">
-  <div><p class="chapter">Download · <span data-version>v0.11.0</span></p><h1>Get <em>Uro</em></h1><p class="lead">Free for Windows and Linux. Installer or portable zip. Updates itself.</p><div class="counts" data-stats hidden><span data-stat-wrap hidden><b data-stat="downloads">0</b><small>downloads</small></span><span data-stat-wrap hidden><b data-stat="active30">0</b><small>players this month</small></span><span data-stat-wrap hidden><b data-stat="players">0</b><small>players all time</small></span></div></div>
+  <div><p class="chapter">Download · <span data-version>v0.12.0</span></p><h1>Get <em>Uro</em></h1><p class="lead">Free for Windows and Linux. Small, starts with your computer, updates itself.</p><div class="counts" data-stats hidden><span data-stat-wrap hidden><b data-stat="downloads">0</b><small>downloads</small></span><span data-stat-wrap hidden><b data-stat="active30">0</b><small>players this month</small></span><span data-stat-wrap hidden><b data-stat="players">0</b><small>players all time</small></span></div></div>
   <div class="primary" id="primary"><div class="os" id="pOS"></div><div class="row" id="pRow"></div><div class="meta" id="pMeta"></div></div>
 </section>
 <div class="rule reveal" id="all"><h2>All <em>systems</em></h2></div>
@@ -227,6 +229,7 @@ dl=f'''
   <section class="card reveal"><h3>Features</h3><div class="feats">{feats}</div></section>
   <div class="stack">
     <section class="card reveal faq"><h3>FAQ</h3>{faqs}</section>
+    <section class="card reveal"><h3>New in 0.12</h3><ul class="log"><li>Rebuilt in Rust: a much smaller download and far less memory.</li><li>Starts with your computer, in the tray (a checkbox in the installer).</li><li>Closing the window keeps Uro in the tray, so hotkeys and the overlay keep working.</li><li>Your logs, name, main and settings move over by themselves.</li><li>New downloads: a portable .exe for Windows and a .deb for Ubuntu.</li></ul></section>
     <section class="card reveal"><h3>New in 0.11</h3><ul class="log"><li>A streak for every killer and survivor, and a Streaks tab with all of them.</li><li>Bring in the streaks you already have.</li><li>A separate streak for every squad you play with.</li><li>Custom themes: colours, background, font, cursor.</li><li>Backups come with an Excel spreadsheet.</li><li>Your 2v8 partner\'s killer behind the ring.</li><li>Randomizer: the power locks with the killer, and every killer shows their own power icon.</li></ul></section>
     <section class="card reveal"><h3>New in 0.10</h3><ul class="log"><li>2v8 with the real 16-killer roster, two killers on the overlay.</li><li>Randomizer: choose any slot, randomize the rest.</li><li>Settings tab with UroWesk upload and live notifications.</li><li>Bigger streak ring, foldable cards.</li></ul></section>
     <section class="card reveal"><h3>New in 0.9</h3><ul class="log"><li>2v8 duo and squad escape streaks, with their own overlays.</li><li>Random build generator.</li><li>Shrine of Secrets tab with notifications.</li><li>Character picker with portraits, numpad hotkeys, a cursor themed after your main.</li><li>Dated log backups and a "Delete logs" button.</li><li>Uro greets you by name.</li></ul></section>
@@ -236,5 +239,5 @@ dl=f'''
 os.makedirs('site/uro',exist_ok=True)
 open('site/index.html','w').write(page('UroWesk · Dead by Daylight, Wesker and Uroboros','UroWesk: Dead by Daylight videos with The Mastermind, and Uro, the free streak tracker from the channel.','home','',home))
 open('site/uro/index.html','w').write(page('Uro · Dead by Daylight streak tracker · UroWesk','Uro: free Dead by Daylight tracker for win streaks, adepts, codes, queue times and an OBS overlay. Windows and Linux.','uro','../',uro))
-open('site/uro/download.html','w').write(page('Download Uro · Windows, Linux · UroWesk','Download Uro for Windows (.exe or .zip) and Linux (.AppImage or .zip).','dl','../',dl))
+open('site/uro/download.html','w').write(page('Download Uro · Windows, Linux · UroWesk','Download Uro for Windows (installer or portable .exe) and Linux (.AppImage or .deb).','dl','../',dl))
 print('ok')

@@ -2,8 +2,10 @@
    Nothing is bundled with Uro: a portrait is downloaded the first time that killer is picked,
    saved in the user's data folder, and read from disk after that.
    Art © Behaviour Interactive, used under their fan-content guidelines (non-commercial). */
-const fs = require('fs');
-const path = require('path');
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'portraits', function (require) {
 
 // Wiki file names in roster order: k0 = K01 (The Trapper) … k44 = K45 (The Terrifier); s0 = S01 (Dwight) … s54 = S55 (Sienna).
 const FILES = ['TheTrapper', 'TheWraith', 'TheHillbilly', 'TheNurse', 'TheShape', 'TheHag', 'TheDoctor', 'TheHuntress', 'TheCannibal', 'TheNightmare',
@@ -35,23 +37,25 @@ function url(id, size) {
   const f = fileName(id); // the wiki's thumbnails are plenty for a faint backdrop
   return f ? `https://deadbydaylight.wiki.gg/images/thumb/${f}/${SIZES[size] || 256}px-${f}` : null;
 }
-const isPng = b => b && b.length > 64 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
 
+/* Saved as portraits/<id>.png (lg) and portraits/sm-<id>.png, which is also where the OBS overlay server
+   (Rust) looks for /portrait/<id>. Portraits the Electron version saved under the wiki's file name are reused. */
 class Portraits {
-  constructor(dir, fetchImpl) { this.dir = dir; this.fetch = fetchImpl || globalThis.fetch; this.busy = new Map(); this.failed = new Map(); this.running = 0; this.waiting = []; }
-  file(id, size) { const f = fileName(id); return f ? path.join(this.dir, (size === 'sm' ? 'sm-' : '') + f) : null; }
-  /* Returns the PNG bytes of a character portrait, or null if it isn't available (offline, unknown id). */
-  async buffer(id, size) {
+  constructor(sys, dir) { this.sys = sys; this.dir = dir; this.busy = new Map(); this.failed = new Map(); this.running = 0; this.waiting = []; }
+  file(id, size) { return /^[ks]\d{1,2}$/.test(String(id)) && fileName(id) ? this.sys.join(this.dir, (size === 'sm' ? 'sm-' : '') + id + '.png') : null; }
+  oldFile(id, size) { const f = fileName(id); return f ? this.sys.join(this.dir, (size === 'sm' ? 'sm-' : '') + f) : null; }
+  /* A character portrait as a data: URL for the window, or null if it isn't available (offline, unknown id). */
+  async get(id, size) {
     size = size === 'sm' ? 'sm' : 'lg';
     const file = this.file(id, size); if (!file) return null;
-    try { const b = fs.readFileSync(file); if (isPng(b)) return b; } catch (_) { /* not cached yet */ }
+    const have = await this.sys.image(file, null).catch(() => null); if (have) return have;
+    const old = await this.sys.image(this.oldFile(id, size), null).catch(() => null);
+    if (old) { this.sys.copy(this.oldFile(id, size), file).catch(() => {}); return old; }
     const key = id + ':' + size;
     if (this.failed.get(key) > Date.now() - 10 * 60 * 1000) return null; // don't hammer the wiki while offline
     if (!this.busy.has(key)) this.busy.set(key, this.slot(() => this.download(id, size, file, key)).finally(() => this.busy.delete(key)));
     return this.busy.get(key);
   }
-  /* Same, as a data: URL for the app window. */
-  async get(id, size) { const b = await this.buffer(id, size); return b ? 'data:image/png;base64,' + b.toString('base64') : null; }
   // at most 3 downloads at a time, so opening the character grid is gentle on the wiki
   slot(job) {
     return new Promise((resolve, reject) => {
@@ -60,17 +64,11 @@ class Portraits {
     });
   }
   async download(id, size, file, key) {
-    try {
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
-      const r = await this.fetch(url(id, size), { headers: { 'User-Agent': 'Uro/0.8 (DBD tracker by UroWesk; +https://urowesk.com)' }, signal: ctl.signal }).finally(() => clearTimeout(timer));
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const b = Buffer.from(await r.arrayBuffer());
-      if (!isPng(b) || b.length > 2e6) throw new Error('not a portrait');
-      fs.mkdirSync(this.dir, { recursive: true });
-      const tmp = file + '.tmp'; fs.writeFileSync(tmp, b); fs.renameSync(tmp, file);
-      return b;
-    } catch (_) { this.failed.set(key, Date.now()); return null; }
+    const u = await this.sys.image(file, url(id, size), 2e6).catch(() => null);
+    if (!u) this.failed.set(key, Date.now());
+    return u;
   }
 }
 
-module.exports = { Portraits, fileName, url, SOURCE, FILES, SFILES };
+  return { Portraits, fileName, url, SOURCE, FILES, SFILES };
+});

@@ -12,7 +12,7 @@
         ov: { role: 'auto', best: true, today: true, chal: true },
         hotkeys: true,
         steam: { profile: '', auto: true },
-        region: 'eu-central-1', codeAlerts: true, usage: true,
+        region: 'eu-central-1', codeAlerts: true, usage: true, tray: true,
         main: { role: null, id: null }, asked: false,
         // modes: killer 'solo' | 'duo' (2v8 with a partner), survivor 'solo' | 'squad' (whole team escape)
         mode: { k: 'solo', s: 'solo' }, duoWin: 6, squadWin: 3,
@@ -43,6 +43,8 @@
     if (o.active && !o.challenges.some(c => c.id === o.active)) o.active = null;
     o.settings.region = /^[a-z]{2}-[a-z]+-\d$/.test(String(o.settings.region)) ? o.settings.region : 'eu-central-1';
     o.settings.codeAlerts = o.settings.codeAlerts !== false;
+    o.settings.tray = o.settings.tray !== false; // closing the window keeps Uro running in the tray
+    o.settings.startupAsked = !!o.settings.startupAsked; // the first start set start-with-the-computer once
     o.settings.usage = o.settings.usage !== false;
     o.redeemed = {}; for (const [k, v] of Object.entries(obj(s.redeemed))) if (/^[A-Za-z0-9_-]{2,40}$/.test(k) && v === true) o.redeemed[k] = true;
     const mn = obj(o.settings.main);

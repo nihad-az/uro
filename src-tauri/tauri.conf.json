@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Uro",
+  "version": "../package.json",
+  "identifier": "com.urowesk.uro",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Uro",
+        "url": "renderer/index.html",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 420,
+        "minHeight": 600,
+        "center": true,
+        "visible": false,
+        "backgroundColor": "#111214"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "appimage", "deb"],
+    "createUpdaterArtifacts": true,
+    "publisher": "UroWesk",
+    "homepage": "https://urowesk.com/uro/",
+    "copyright": "UroWesk. Fan project, not affiliated with Behaviour Interactive.",
+    "category": "Game",
+    "shortDescription": "Dead by Daylight win streak tracker",
+    "longDescription": "Uro tracks your Dead by Daylight win streaks, adepts, codes and queue times, and puts your streak on stream.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "nsis/hooks.nsh"
+      }
+    },
+    "linux": {
+      "deb": { "depends": [] }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5Z2ZFVWZCdDc0Q29jU1J3aDZHYmFnRGRNdWE3a2N6TENxOGhtcWtYd3Zaa0FBQkFBQUFBQUFBQUFBQUlBQUFBQTM5VTFodVY0ZjB6cFdQQUNIS25SNmE5WENSVWxEWVZic3dlYzljOVhUd3NuMDJVY1cvMUVtMEloWDZCVWtMRGpsS3NpUEpFcXgvVkg4cWEyaVoyU3hLWUZ4YldVb2Z4b0loTDkxUTYvQS9CYzhhcXI4YStXNFlKMW13Q09ZSGQ5ZldNaXhKWEs3Rnc9Cg==",
+      "endpoints": [
+        "https://github.com/nihad-az/uro/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -6,9 +6,9 @@ const path = require('path');
 const http = require('http');
 const L = require('../src/shared/logic');
 const R = require('../src/shared/roster');
-const steam = require('../src/steam');
-const { Store, normalize } = require('../src/store');
-const { startServer } = require('../src/server');
+const steam = require('../src/core/steam');
+const { Store, normalize } = require('../src/core/store');
+const { nodeSys } = require('./node-sys');
 
 let passed = 0, failed = 0, skipped = 0;
 console.log(`Uro ${require('../package.json').version} tests · Node ${process.version}`);
@@ -131,7 +131,7 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
   });
 
   console.log('feeds');
-  const feeds = require('../src/feeds');
+  const feeds = require('../src/core/feeds');
   const S = require('./samples/feeds');
   await t('reads DBD Coupons code list', () => {
     const list = feeds.parseCodesPage(S.codesHtml);
@@ -161,7 +161,7 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
 
   console.log('portraits');
   await t('maps roster ids to wiki portraits, downloads once, then reads from disk', async () => {
-    const P = require('../src/portraits');
+    const P = require('../src/core/portraits');
     assert.strictEqual(P.fileName('k28'), 'K29_TheMastermind_Portrait.png');
     assert.strictEqual(P.fileName('k0'), 'K01_TheTrapper_Portrait.png');
     assert.strictEqual(P.fileName('k44'), 'K45_TheTerrifier_Portrait.png');
@@ -174,40 +174,39 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     let calls = 0; const urls = [];
     const fake = async u => { calls++; urls.push(u); return { ok: true, arrayBuffer: async () => png }; };
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-p-'));
-    const p = new P.Portraits(dir, fake);
+    const p = new P.Portraits(nodeSys(fake), dir);
     const [a, b] = await Promise.all([p.get('k28'), p.get('k28')]);
     assert.ok(a.startsWith('data:image/png;base64,')); assert.strictEqual(a, b); assert.strictEqual(calls, 1);
     assert.strictEqual(urls[0], 'https://deadbydaylight.wiki.gg/images/thumb/K29_TheMastermind_Portrait.png/256px-K29_TheMastermind_Portrait.png');
-    const p2 = new P.Portraits(dir, fake); assert.strictEqual(await p2.get('k28'), a); assert.strictEqual(calls, 1);
-    const bad = new P.Portraits(dir, async () => ({ ok: true, arrayBuffer: async () => Buffer.from('<html>') }));
+    const p2 = new P.Portraits(nodeSys(fake), dir); assert.strictEqual(await p2.get('k28'), a); assert.strictEqual(calls, 1);
+    assert.ok(fs.existsSync(path.join(dir, 'k28.png')), 'saved as <id>.png, where the overlay server looks');
+    const bad = new P.Portraits(nodeSys(async () => ({ ok: true, arrayBuffer: async () => Buffer.from('<html>') })), dir);
     assert.strictEqual(await bad.get('k3'), null);
-    const off = new P.Portraits(dir, async () => { throw new Error('offline'); });
+    const off = new P.Portraits(nodeSys(async () => { throw new Error('offline'); }), dir);
     assert.strictEqual(await off.get('k4'), null);
+    // a portrait the Electron version saved under the wiki's file name is reused, not downloaded again
+    fs.writeFileSync(path.join(dir, 'K21_TheBlight_Portrait.png'), png);
+    assert.ok((await off.get('k20')).startsWith('data:image/png')); await new Promise(r => setTimeout(r, 30));
+    assert.ok(fs.existsSync(path.join(dir, 'k20.png')));
   });
 
   console.log('updates and player count');
   await t('version compare and GitHub release check', async () => {
-    const U = require('../src/updater');
+    const U = require('../src/core/updater');
     assert.strictEqual(U.cmp('0.10.0', '0.9.9'), 1); assert.strictEqual(U.cmp('v0.8.0', '0.8.0'), 0); assert.strictEqual(U.cmp('0.8.0', '0.8.1'), -1);
     const gh = tag => async () => ({ ok: true, json: async () => ({ tag_name: tag, html_url: 'https://github.com/x/uro/releases/tag/' + tag }) });
     assert.deepStrictEqual(await U.checkGitHub('x/uro', '0.8.0', gh('v0.9.0')), { version: '0.9.0', url: 'https://github.com/x/uro/releases/tag/v0.9.0' });
     assert.strictEqual(await U.checkGitHub('x/uro', '0.9.0', gh('v0.9.0')), null);
     assert.strictEqual(await U.checkGitHub('x/uro', '0.8.0', gh('nightly')), null);
-    // an unpackaged app (dev) falls back to the GitHub check and reports "available"
-    const states = []; const app = { getVersion: () => '0.8.0', isPackaged: false };
-    const u = U.start({ app, repo: 'x/uro', downloadPage: 'https://urowesk.com/uro/download.html', onState: st => states.push(st), fetchImpl: gh('v0.9.0') });
-    u.check(); await new Promise(r => setTimeout(r, 20)); u.stop();
-    assert.deepStrictEqual(states[0], { state: 'available', version: '0.9.0', url: 'https://urowesk.com/uro/download.html' });
-    assert.strictEqual(u.install(), false);
   });
   await t('anonymous ping: random id, version, OS only; off when disabled', async () => {
-    const Us = require('../src/usage');
-    const id = Us.newId(); assert.ok(/^[0-9a-f-]{36}$/.test(id));
+    const Us = require('../src/core/usage');
+    const id = normalize({}).installId; assert.ok(/^[0-9a-f-]{36}$/.test(id));
     assert.deepStrictEqual(Object.keys(Us.payload(id, '0.8.0', 'darwin')), ['id', 'v', 'os']);
     assert.strictEqual(Us.payload(id, '0.8.0', 'freebsd').os, 'other');
     const sent = []; let on = true;
     const u = Us.start({ api: 'https://stats.example/', getId: () => id, enabled: () => on, version: '0.8.0', platform: 'win32', fetchImpl: async (url, o) => { sent.push([url, JSON.parse(o.body)]); return { ok: true }; } });
-    u.ping(); on = false; u.ping(); u.stop();
+    u.ping(); await new Promise(r => setTimeout(r, 5)); on = false; u.ping(); await new Promise(r => setTimeout(r, 5)); u.stop();
     assert.strictEqual(sent.length, 1); assert.strictEqual(sent[0][0], 'https://stats.example/ping'); assert.strictEqual(sent[0][1].id, id);
     assert.strictEqual(Us.start({ api: '' }).ping, undefined, 'no stats URL, no pings');
     assert.strictEqual(L.normState({}).settings.usage, true); assert.strictEqual(L.normState({ settings: { usage: false } }).settings.usage, false);
@@ -252,24 +251,26 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     d.state.settings.ov.mode = 'squad'; d.state.settings.squad.names = 'uro,wesk'; assert.strictEqual(L.overlayModel(d).s.cur, 0);
     d.state.settings.squad.names = 'Ace, Meg, Kate'; assert.strictEqual(L.overlayModel(d).s.cur, 3);
   });
-  await t('log backups: dated files of trials only, newest 30 kept, readable again', () => {
-    const B = require('../src/backups'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-b-'));
+  await t('log backups: dated files of trials only, newest 30 kept, readable again', async () => {
+    const B = require('../src/core/backups'), sys = nodeSys(); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-b-'));
     const ms = [{ t: 1, r: 'k', c: 'k0', k: 4, a: false }];
-    const b = B.write(dir, ms, '0.9.0', new Date(2026, 11, 2, 17, 40).getTime());
+    const b = await B.write(sys, dir, ms, '0.9.0', new Date(2026, 11, 2, 17, 40).getTime());
     assert.ok(b.file.endsWith('Uro logs 2026-12-02 17-40.json')); assert.strictEqual(b.count, 1);
     const j = JSON.parse(fs.readFileSync(b.file, 'utf8')); assert.deepStrictEqual(Object.keys(j), ['app', 'kind', 'version', 'created', 'count', 'matches']);
-    assert.deepStrictEqual(B.read(b.file), ms);
-    for (let i = 0; i < 35; i++) B.write(dir, ms, '0.9.0', new Date(2026, 0, 1 + i).getTime());
-    assert.strictEqual(B.list(dir).length, 30);
-    fs.writeFileSync(path.join(dir, 'x.json'), '{"nope":1}'); assert.throws(() => B.read(path.join(dir, 'x.json')), /no Uro logs/);
+    assert.strictEqual(j.version, '0.9.0');
+    assert.deepStrictEqual(await B.read(sys, b.file), ms);
+    const b2 = await B.write(sys, dir, ms, '0.9.0', new Date(2026, 11, 2, 17, 40).getTime()); assert.ok(b2.file.endsWith('Uro logs 2026-12-02 17-40 (2).json'), 'same minute: numbered');
+    for (let i = 0; i < 35; i++) await B.write(sys, dir, ms, '0.9.0', new Date(2026, 0, 1 + i).getTime());
+    assert.strictEqual((await B.list(sys, dir)).length, 30);
+    fs.writeFileSync(path.join(dir, 'x.json'), '{"nope":1}'); await assert.rejects(() => B.read(sys, path.join(dir, 'x.json')), /no Uro logs/);
     assert.strictEqual(fs.readdirSync(dir).filter(f => f.endsWith('.xlsx')).length, 30, 'spreadsheets are pruned with their JSON');
   });
-  await t('backup spreadsheet: Summary with every character, Killers, Survivors, Squads, All trials, a real .xlsx', () => {
-    const B = require('../src/backups'), zlib = require('zlib'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-x-'));
+  await t('backup spreadsheet: Summary with every character, Killers, Survivors, Squads, All trials, a real .xlsx', async () => {
+    const B = require('../src/core/backups'), zlib = require('zlib'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-x-'));
     const d = { matches: [], state: L.normState({ imported: { k20: { cur: 12, best: 30, t: 0 } }, adepts: { k3: true } }) }; let t0 = 1e12;
     for (const [c, k] of [['k20', 4], ['k20', 3], ['k3', 1]]) L.applyAdd(d, { c, k }, t0 += 1e6);
     L.applyAdd(d, { c: 'k20', k: 7, mode: 'duo', p: 'Uro', pc: 'k3' }, t0 += 1e6);
-    const b = B.write(dir, d.matches, '0.11.0', new Date(2026, 11, 2, 17, 40).getTime(), d.state);
+    const b = await B.write(nodeSys(), dir, d.matches, '0.11.0', new Date(2026, 11, 2, 17, 40).getTime(), d.state);
     assert.ok(b.xlsx.endsWith('Uro logs 2026-12-02 17-40.xlsx'));
     const buf = fs.readFileSync(b.xlsx), files = {}; let i = 0;
     while (buf.readUInt32LE(i) === 0x04034b50) { // local file headers
@@ -288,7 +289,7 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.deepStrictEqual(S[4].rows[0].slice(1, 10), ['Killer', '2v8 duo', 'The Blight', '7/8 kills', true, false, 'Uro', 'The Nurse', '']);
   });
   await t('game data: perks with numbers filled in and unsafe HTML removed, random builds, shrine', async () => {
-    const D = require('../src/dbd'), S = require('./samples/dbd');
+    const D = require('../src/core/dbd'), S = require('./samples/dbd');
     const data = D.shape(S);
     assert.strictEqual(data.perks.Ace_In_The_Hole.d, 'Items from Chests have a <b>100%</b> chance of an add-on.<br>Keep them.');
     assert.ok(!/img|onerror/.test(data.perks.BloodHound.d)); assert.strictEqual(data.perks.BloodHound.o, 'k0');
@@ -312,12 +313,12 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     const chosen = [null, data.perks.BloodHound, null, null], kp = D.randomBuild(data, 'k', { perks: chosen }, rnd); assert.strictEqual(kp.perks[1].id, 'BloodHound'); assert.ok(!kp.perks.filter((p, i) => i !== 1).some(p => p.id === 'BloodHound'));
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-d-')); let calls = 0;
     const fake = async url => { calls++; const k = url.split('/api/')[1]; return { ok: true, json: async () => S[k] }; };
-    const db = new D.Dbd(dir, fake); const sh = await db.shrine();
+    const db = new D.Dbd(nodeSys(fake), dir); const sh = await db.shrine();
     assert.strictEqual(sh.id, 621); assert.deepStrictEqual(sh.perks.map(p => p.n), ['Bloodhound', "Dead Man's Switch", 'Ace in the Hole', 'Second Wind']); assert.strictEqual(sh.perks[0].shards, 2000);
-    const before = calls; await new D.Dbd(dir, fake).load(); assert.strictEqual(calls, before, 'game data cached for a day');
+    const before = calls; await new D.Dbd(nodeSys(fake), dir).load(); assert.strictEqual(calls, before, 'game data cached for a day');
   });
   await t('icons: game file name first, then the wiki page picture; cached on disk', async () => {
-    const { Icons } = require('../src/icons'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-i-'));
+    const { Icons } = require('../src/core/icons'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-i-'));
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(100, 1)]); const asked = [];
     const fake = async (url, o) => {
       if (url.includes('api.php')) {
@@ -327,15 +328,15 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
       }
       return { ok: true, arrayBuffer: async () => png };
     };
-    const ic = new Icons(dir, fake);
+    const ic = new Icons(nodeSys(fake), dir);
     const got = await ic.get([{ key: 'perk:Ace', img: 'iconPerks_aceInTheHole', name: 'Ace in the Hole' }, { key: 'perk:DMS', img: 'iconPerks_deadManSwitch', name: 'Dead Man’s Switch' }]);
     assert.ok(got['perk:Ace'].startsWith('data:image/png;base64,') && got['perk:DMS'].startsWith('data:image/png'));
     assert.deepStrictEqual(asked, ['imageinfo', 'pageimages']);
-    const again = await new Icons(dir, async () => { throw new Error('offline'); }).get([{ key: 'perk:Ace' }]); assert.ok(again['perk:Ace'], 'served from disk');
+    const again = await new Icons(nodeSys(async () => { throw new Error('offline'); }), dir).get([{ key: 'perk:Ace' }]); assert.ok(again['perk:Ace'], 'served from disk');
   });
 
   await t('power icons: the right file for every killer, never the bear trap from the "Powers" page; old ones cleared', async () => {
-    const I = require('../src/icons'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-pw-'));
+    const I = require('../src/core/icons'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-pw-'));
     fs.writeFileSync(path.join(dir, 'map.json'), JSON.stringify({ 'power:Item_Slasher_DreamInducer': { u: 'https://w/trap.png' }, 'perk:x': { u: 'https://w/x.png' } }));
     fs.writeFileSync(path.join(dir, 'power_Item_Slasher_DreamInducer'), 'old');
     const files = { 'File:IconPowers dreamDemon.png': 'https://w/dream.png', 'File:IconPowers trap.png': 'https://w/trap.png', 'File:IconPowers hiddenPursuit.png': 'https://w/xeno.png', 'File:IconPowers newThing.png': 'https://w/new.png' };
@@ -345,7 +346,7 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
       if (q.get('prop') === 'imageinfo') return { ok: true, json: async () => ({ query: { pages: titles.map(t => files[t] ? { title: t, imageinfo: [{ thumburl: files[t] }] } : { title: t, missing: true }) } }) };
       return { ok: true, json: async () => ({ query: { redirects: titles.map(t => ({ from: t, to: 'Powers' })), pages: [{ title: 'Powers', thumbnail: { source: 'https://w/trap.png' } }] } }) };
     };
-    const ic = new I.Icons(dir, fake);
+    const ic = new I.Icons(nodeSys(fake), dir); await ic.ready;
     assert.ok(!ic.map['power:Item_Slasher_DreamInducer'] && ic.map['perk:x'], 'cached power icons are thrown away, others kept');
     assert.ok(!fs.existsSync(path.join(dir, 'power_Item_Slasher_DreamInducer')));
     const es = [{ key: 'power:Item_Slasher_DreamInducer', img: 'iconPowers_dreamMaster', name: 'Dream Demon' }, { key: 'power:Item_Slasher_Beartrap', img: 'iconPowers_trap', name: 'Bear Trap' },
@@ -356,7 +357,7 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.strictEqual(I.camel("Playtime's Over"), 'playtimesOver');
   });
   await t('UroWesk channels: new video and going live notify once, not on first check', async () => {
-    const { Social, parseFeed, isLive } = require('../src/social');
+    const { Social, parseFeed, isLive } = require('../src/core/social');
     const feed = id => `<feed><entry><yt:videoId>${id}</yt:videoId><title>Video ${id} &amp; more</title><link rel="alternate" href="https://www.youtube.com/watch?v=${id}"/><published>2026-12-01T10:00:00+00:00</published></entry></feed>`;
     assert.deepStrictEqual(parseFeed(feed('abc')).title, 'Video abc & more');
     assert.ok(!isLive('urowesk is offline') && isLive('1 hour, 4 minutes'));
@@ -372,38 +373,61 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
   });
 
   console.log('store');
-  await t('saves and reloads, survives a corrupt file', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-'));
-    const s = new Store(dir); L.applyAdd(s.data, { c: 'k0', k: 4 }); s.data.secret.steamKey = 'abc'; s.flush();
-    const s2 = new Store(dir); assert.strictEqual(s2.data.matches.length, 1); assert.strictEqual(s2.data.secret.steamKey, 'abc');
-    fs.writeFileSync(s.file, '{not json'); const s3 = new Store(dir); assert.strictEqual(s3.data.matches.length, 0);
+  await t('saves and reloads, survives a corrupt file', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-')), sys = nodeSys();
+    const s = await Store.open(sys, dir); L.applyAdd(s.data, { c: 'k0', k: 4 }); s.data.secret.steamKey = 'abc'; await s.flush();
+    const s2 = await Store.open(sys, dir); assert.strictEqual(s2.data.matches.length, 1); assert.strictEqual(s2.data.secret.steamKey, 'abc');
+    s2.save(); L.applyAdd(s2.data, { c: 'k0', k: 1 }); s2.save(); await new Promise(r => setTimeout(r, 250)); assert.strictEqual(JSON.parse(fs.readFileSync(s.file, 'utf8')).matches.length, 2, 'save() writes shortly after');
+    fs.writeFileSync(s.file, '{not json'); const s3 = await Store.open(sys, dir); assert.strictEqual(s3.data.matches.length, 0);
     assert.ok(fs.readdirSync(dir).some(f => f.includes('unreadable')));
     assert.strictEqual(normalize({ matches: [{ c: 'zzz', t: 1 }] }).matches.length, 0);
   });
+  await t('updating keeps everything: logs, name, main, theme, adepts, streaks, Steam, settings (and a copy of the old file)', async () => {
+    const sys = nodeSys(); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-up-'));
+    // a data file as an older Uro (0.10) wrote it
+    const old = { version: 1, installId: '0f8fad5b-d9cb-469f-a165-70867728950e', backup: { t: 5, file: 'x.json', count: 3 },
+      matches: [{ t: 1e12, r: 'k', c: 'k20', k: 4, a: true }, { t: 1e12 + 1, r: 's', c: 's4', e: true, a: false }, { t: 1e12 + 2, r: 'k', c: 'k20', mode: 'duo', k: 7, p: 'Wesk', pc: 'k3' }, { t: 1e12 + 3, r: 's', c: 's4', mode: 'squad', n: 3, q: 'Ada, Chris' }],
+      state: { adepts: { k20: true, s4: true }, redeemed: { CODE1: true }, steamInfo: { unlocked: 2, total: 100, t: 9 },
+        settings: { name: 'Nihad', nameAsked: true, main: { role: 'k', id: 'k28' }, asked: true, killerWin: 4, duoWin: 7, squadWin: 2, rulesV: 1, adeptMode: true, hotkeys: true,
+          last: { k: 'k20', s: 's4' }, region: 'eu-central-1', steamId: '76561198000000000', codeAlerts: false, mode: { k: 'duo', s: 'squad' }, duo: { name: 'Wesk', c: 'k3' }, squad: { names: 'Ada, Chris' },
+          notify: { video: false, live: true, shrine: false, update: true }, collapsed: { hotkeys: true }, ov: { role: 'k', best: false, today: true, mode: 'duo' } } },
+      feeds: { codes: { list: [{ code: 'A' }], t: 3 }, queues: { data: { x: 1 }, t: 4 }, seen: ['A'] }, secret: { steamKey: 'KEY123' } };
+    fs.writeFileSync(path.join(dir, 'uro-data.json'), JSON.stringify(old));
+    const s = await Store.open(sys, dir, '0.11.0'), st = s.data.state, set = st.settings;
+    assert.strictEqual(s.data.matches.length, 4); assert.strictEqual(s.data.installId, old.installId); assert.strictEqual(s.data.secret.steamKey, 'KEY123');
+    assert.deepStrictEqual(s.data.matches.map(m => m.mode || 'solo'), ['solo', 'solo', 'duo', 'squad']);
+    assert.strictEqual(s.data.matches[3].q, 'Ada, Chris'); assert.strictEqual(s.data.matches[2].pc, 'k3');
+    assert.deepStrictEqual([set.name, set.main.id, set.killerWin, set.duoWin, set.squadWin, set.steamId, set.codeAlerts, set.region], ['Nihad', 'k28', 4, 7, 2, '76561198000000000', false, 'eu-central-1']);
+    assert.deepStrictEqual([set.mode.k, set.mode.s, set.duo.name, set.squad.names, set.notify.video, set.collapsed.hotkeys, set.ov.mode], ['duo', 'squad', 'Wesk', 'Ada, Chris', false, true, 'duo']);
+    assert.ok(st.adepts.k20 && st.adepts.s4 && st.redeemed.CODE1); assert.strictEqual(s.data.feeds.codes.list.length, 1);
+    assert.strictEqual(set.custom.on, false, 'new settings get their defaults');
+    const copy = path.join(dir, 'uro-data from before 0.11.0.json'); assert.ok(fs.existsSync(copy)); assert.deepStrictEqual(JSON.parse(fs.readFileSync(copy, 'utf8')), old, 'the old file is kept as it was');
+    assert.strictEqual(JSON.parse(fs.readFileSync(s.file, 'utf8')).appVersion, '0.11.0');
+    for (const v of ['0.12.0', '0.13.0', '0.14.0', '0.15.0']) { await Store.open(sys, dir, v); await new Promise(r => setTimeout(r, 15)); } // copies: newest 3 only
+    assert.deepStrictEqual(fs.readdirSync(dir).filter(f => f.startsWith('uro-data from')).sort(), ['uro-data from 0.12.0.json', 'uro-data from 0.13.0.json', 'uro-data from 0.14.0.json']);
+    assert.strictEqual((await Store.open(sys, dir, '0.15.0')).data.state.settings.name, 'Nihad');
+  });
 
-  console.log('overlay server');
-  await t('serves overlay, data without secrets, live events, rejects other hosts', async () => {
-    let payload = { matches: [], state: L.normState({}) };
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
-    const srv = await startServer({ getData: () => payload, portrait: id => id === 'k28' ? png : null, port: 47990, root: path.join(__dirname, '..', 'src') });
-    const get = (p, host) => new Promise((res, rej) => http.get({ host: '127.0.0.1', port: srv.port, path: p, headers: host ? { Host: host } : {} }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => res({ code: r.statusCode, body: b })); }).on('error', rej));
-    assert.strictEqual((await get('/overlay')).code, 200);
-    assert.strictEqual((await get('/shared/logic.js')).code, 200);
-    assert.strictEqual((await get('/../main.js')).code, 404);
-    assert.strictEqual((await get('/shared/themes.js')).code, 200);
-    assert.strictEqual((await get('/portrait/k28')).code, 200);
-    assert.strictEqual((await get('/portrait/k3')).code, 404);
-    assert.strictEqual((await get('/portrait/..%2Fmain')).code, 404);
-    assert.strictEqual((await get('/overlay', 'evil.example:80')).code, 403);
-    const d = JSON.parse((await get('/api/data')).body); assert.ok(Array.isArray(d.matches) && !('secret' in d));
-    const got = await new Promise((res, rej) => {
-      const req = http.get({ host: '127.0.0.1', port: srv.port, path: '/events' }, r => { let n = 0; r.on('data', c => { if (String(c).startsWith('data:') && ++n === 2) { req.destroy(); res(String(c)); } }); });
-      req.on('error', () => {});
-      setTimeout(() => { payload = { ...payload, matches: [{ t: 1, r: 'k', c: 'k0', k: 4, a: false }] }; srv.push(payload); }, 100);
-      setTimeout(() => rej(new Error('no event')), 2000);
-    });
-    assert.ok(got.includes('"k0"'));
-    srv.close();
+  console.log('releases');
+  await t('release files: signed latest.json for Tauri, latest.yml files that move Electron copies over', () => {
+    const { releaseFiles } = require('../scripts/release-files');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-rel-'));
+    fs.writeFileSync(path.join(dir, 'Uro_0.12.0_x64-setup.exe'), 'installer bytes'); fs.writeFileSync(path.join(dir, 'Uro_0.12.0_x64-setup.exe.sig'), 'SIGWIN\n');
+    fs.writeFileSync(path.join(dir, 'Uro_0.12.0_amd64.AppImage'), 'appimage bytes'); fs.writeFileSync(path.join(dir, 'Uro_0.12.0_amd64.AppImage.sig'), 'SIGLIN');
+    fs.writeFileSync(path.join(dir, 'Uro_0.12.0_amd64.deb'), 'deb');
+    const r = releaseFiles({ dir, tag: 'v0.12.0', repo: 'nihad-az/uro', now: Date.UTC(2026, 11, 3, 1, 2, 3) });
+    assert.strictEqual(r.version, '0.12.0');
+    const j = JSON.parse(fs.readFileSync(path.join(dir, 'latest.json'), 'utf8'));
+    assert.strictEqual(j.version, '0.12.0'); assert.strictEqual(j.pub_date, '2026-12-03T01:02:03Z');
+    assert.deepStrictEqual(j.platforms['windows-x86_64'], { signature: 'SIGWIN', url: 'https://github.com/nihad-az/uro/releases/download/v0.12.0/Uro_0.12.0_x64-setup.exe' });
+    assert.strictEqual(j.platforms['linux-x86_64-appimage'].signature, 'SIGLIN');
+    assert.ok(!JSON.stringify(j).includes('.deb'), 'the .deb is not offered as an update (installing it needs admin rights)');
+    const y = fs.readFileSync(path.join(dir, 'latest.yml'), 'utf8');
+    assert.ok(y.startsWith('version: 0.12.0\nfiles:\n  - url: Uro_0.12.0_x64-setup.exe\n'));
+    assert.ok(y.includes('sha512: ' + require('crypto').createHash('sha512').update('installer bytes').digest('base64')) && y.includes('size: 15'));
+    assert.ok(fs.readFileSync(path.join(dir, 'latest-linux.yml'), 'utf8').includes('path: Uro_0.12.0_amd64.AppImage'));
+    assert.strictEqual(releaseFiles({ dir, tag: 'v0.12.0-test1', repo: 'x/y' }).version, '0.12.0', 'a test tag keeps the app version');
+    fs.rmSync(path.join(dir, 'Uro_0.12.0_amd64.AppImage.sig')); assert.throws(() => releaseFiles({ dir, tag: 'v0.12.0', repo: 'x/y' }), /signature/);
   });
 
   console.log(`\n${passed} passed${failed ? `, ${failed} FAILED (see FAIL lines above)` : ''}${skipped ? `, ${skipped} skipped` : ''}`);

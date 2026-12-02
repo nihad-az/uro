@@ -18,6 +18,7 @@ fs.writeFileSync(path.join(out, 'renderer', 'demo.js'), demo);
 const idx = path.join(out, 'renderer', 'index.html');
 let html = fs.readFileSync(idx, 'utf8');
 html = html.replace('<script src="../shared/roster.js"></script>', '<script src="demo.js"></script>\n<script src="../shared/roster.js"></script>');
+html = html.replace(/<!-- core:[\s\S]*?<!-- \/core -->\n/, ''); // the demo has no core: demo.js stands in for it
 html = html.replace('<title>Uro</title>', '<title>Uro · live demo</title>\n<meta name="robots" content="noindex">');
 fs.writeFileSync(idx, html);
 console.log('site/uro/app updated from src/');

@@ -213,6 +213,12 @@
         </details>
       </div>
     </div>
+    <div class="card stack" id="pcCard" hidden>
+      <h3>This computer</h3>
+      <label class="check"><input type="checkbox" id="startupOn"> Start Uro when the computer starts (in the tray)</label>
+      <label class="check"><input type="checkbox" id="trayOn"> Closing the window keeps Uro running in the tray</label>
+      <p class="hint">In the tray your hotkeys, alerts and the OBS overlay keep working. Right-click the tray icon to quit Uro.</p>
+    </div>
     <div class="card stack" id="usageCard">
       <h3>Player count</h3>
       <label class="check"><input type="checkbox" id="usageOn"> Count me in Uro's player count</label>
@@ -289,6 +295,22 @@
 <script src="../shared/themes.js"></script>
 <script src="../shared/logic.js"></script>
 <script src="../shared/builds.js"></script>
+<!-- core: the app's engine (inside the desktop app only; the website demo leaves it out) -->
+<script src="../core/config.js"></script>
+<script src="../core/xlsx.js"></script>
+<script src="../core/backups.js"></script>
+<script src="../core/store.js"></script>
+<script src="../core/feeds.js"></script>
+<script src="../core/steam.js"></script>
+<script src="../core/social.js"></script>
+<script src="../core/dbd.js"></script>
+<script src="../core/icons.js"></script>
+<script src="../core/portraits.js"></script>
+<script src="../core/updater.js"></script>
+<script src="../core/usage.js"></script>
+<script src="../core/core.js"></script>
+<script src="../core/tauri.js"></script>
+<!-- /core -->
 <script src="bg.js"></script>
 <script src="app.js"></script>
 </body>

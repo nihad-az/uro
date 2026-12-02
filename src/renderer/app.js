@@ -1,4 +1,4 @@
-/* Uro app window. Talks to the main process through window.uro (see preload.js).
+/* Uro app window. Talks to Uro's core through window.uro (see ../core/core.js and ../core/tauri.js).
    Opened in a normal browser (no window.uro), it runs on an in-memory preview API. */
 (function () {
   const $ = s => document.querySelector(s);
@@ -543,6 +543,8 @@
     $('#uwStatus').innerHTML = so.live ? `<b class="livedot">Live on Twitch</b> ${esc(so.live.title || '')}` : so.video ? `Latest video: <a href="#" data-ext="${esc(so.video.url)}">${esc(so.video.title)}</a>` : 'Dead by Daylight, Wesker and way too much Uroboros.';
     $('#codeAlerts').checked = s.codeAlerts;
     $('#usageOn').checked = s.usage; $('#usageCard').hidden = !data.usageOn;
+    $('#pcCard').hidden = typeof data.startup !== 'boolean'; // only in the desktop app
+    $('#startupOn').checked = !!data.startup; $('#trayOn').checked = s.tray !== false;
   }
 
   function render() {
@@ -692,6 +694,8 @@
   $('#hkOn').onchange = e => setState(s => { s.settings.hotkeys = e.target.checked; });
   $('#codeAlerts').onchange = e => setState(s => { s.settings.codeAlerts = e.target.checked; });
   $('#usageOn').onchange = e => setState(s => { s.settings.usage = e.target.checked; });
+  $('#startupOn').onchange = e => { if (api.setStartup) api.setStartup(e.target.checked); };
+  $('#trayOn').onchange = e => setState(s => { s.settings.tray = e.target.checked; });
   $('#updBtn').onclick = () => api.installUpdate && api.installUpdate();
   $('#kWin').onchange = e => setState(s => { s.settings.killerWin = +e.target.value; });
   $('#dWin').onchange = e => setState(s => { s.settings.duoWin = +e.target.value; });

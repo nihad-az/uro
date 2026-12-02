@@ -1,90 +1,20 @@
 {
   "name": "uro",
   "productName": "Uro",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Dead by Daylight streak, adept and challenge tracker by UroWesk",
-  "main": "src/main.js",
   "author": "UroWesk",
   "license": "UNLICENSED",
   "private": true,
+  "homepage": "https://urowesk.com",
   "scripts": {
-    "start": "electron .",
+    "dev": "tauri dev",
+    "build": "tauri build",
     "test": "node test/run.js",
-    "dist": "electron-builder --win",
-    "dist:win": "electron-builder --win",
-    "dist:linux": "electron-builder --linux",
+    "test:rust": "cd src-tauri/uro-sys && cargo test",
     "site": "node scripts/build-site.js"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
-  },
-  "build": {
-    "appId": "com.urowesk.uro",
-    "productName": "Uro",
-    "files": [
-      "src/**/*",
-      "package.json"
-    ],
-    "directories": {
-      "buildResources": "build",
-      "output": "dist"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.png",
-      "artifactName": "Uro-${version}-win-${arch}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "Uro-Setup-${version}.exe",
-      "shortcutName": "Uro"
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon-512.png",
-      "category": "Game",
-      "artifactName": "Uro-${version}-linux-${arch}.${ext}",
-      "maintainer": "UroWesk"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "nihad-az",
-        "repo": "uro",
-        "releaseType": "release"
-      }
-    ]
-  },
-  "homepage": "https://urowesk.com",
-  "dependencies": {
-    "electron-updater": "^6.3.9"
+    "@tauri-apps/cli": "2.13.0"
   }
 }

@@ -2,6 +2,10 @@
    - YouTube: the channel's public RSS feed (no key needed), checked every 15 minutes.
    - Twitch: decapi.me, a free public helper that answers "urowesk is offline" or the uptime; checked every 5 minutes.
    The first check only remembers what's there, so nobody gets a pile of old notifications. */
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'social', function (require) {
 const YT_CHANNEL = 'UCFxm4NM7xel_O6JwOfPvKAg';
 const TWITCH = 'urowesk';
 const UA = 'Uro (DBD tracker by UroWesk; +https://urowesk.com)';
@@ -51,4 +55,5 @@ class Social {
   stop() { this.timers.forEach(clearInterval); }
 }
 
-module.exports = { Social, parseFeed, isLive, YT_CHANNEL, TWITCH };
+  return { Social, parseFeed, isLive, YT_CHANNEL, TWITCH };
+});

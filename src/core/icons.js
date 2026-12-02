@@ -2,8 +2,10 @@
    Finding the right file: first the game's own icon file name (iconPerks_x -> File:IconPerks_x.png),
    then the image of the wiki page with the same name. Both answers come back as ready-to-use thumbnails.
    Art © Behaviour Interactive, used under their fan-content guidelines. */
-const fs = require('fs');
-const path = require('path');
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'icons', function (require) {
 const WIKI = 'https://deadbydaylight.wiki.gg/api.php';
 const UA = 'Uro (DBD tracker by UroWesk; +https://urowesk.com)';
 const SIZE = 128;
@@ -29,7 +31,6 @@ const POWER_FILES = {
 const LIST_PAGES = new Set(['Powers', 'Perks', 'Add-ons', 'Addons', 'Items', 'Killers', 'Survivors', 'Offerings']);
 const camel = name => String(name || '').replace(/[’'`]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).map((w, i) => i ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join('');
 const ICONS_V = 2; // bump to throw away cached power icons (0.11 fixed the bear-trap ones)
-const isImg = b => b && b.length > 64 && ((b[0] === 0x89 && b[1] === 0x50) || (b[0] === 0xff && b[1] === 0xd8) || (b.slice(0, 4).toString() === 'RIFF'));
 const safe = key => String(key).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 120);
 
 /* Follows MediaWiki's normalized + redirects lists so each asked title maps to its final page. */
@@ -40,23 +41,28 @@ function finalTitles(q) {
 }
 
 class Icons {
-  constructor(dir, fetchImpl) {
-    this.dir = dir; this.fetch = fetchImpl; this.mapFile = path.join(dir, 'map.json');
-    try { this.map = JSON.parse(fs.readFileSync(this.mapFile, 'utf8')); } catch (_) { this.map = {}; }
+  /* sys: fetch for the wiki, read/write for map.json, image(path, url) for the pictures (cached on disk). */
+  constructor(sys, dir) {
+    this.sys = sys; this.dir = dir; this.mapFile = sys.join(dir, 'map.json'); this.map = {};
+    this.ready = this.init();
+  }
+  async init() {
+    try { this.map = JSON.parse(await this.sys.read(this.mapFile)) || {}; } catch (_) { this.map = {}; }
     if (this.map.__v !== ICONS_V) { // older versions could have saved the Trapper's bear trap for other killers' powers
-      for (const k of Object.keys(this.map)) if (k.startsWith('power:')) { delete this.map[k]; try { fs.unlinkSync(path.join(dir, safe(k))); } catch (_) { /* not there */ } }
-      this.map.__v = ICONS_V; this.saveMap();
+      for (const k of Object.keys(this.map)) if (k.startsWith('power:')) { delete this.map[k]; try { await this.sys.remove(this.sys.join(this.dir, safe(k))); } catch (_) { /* not there */ } }
+      this.map.__v = ICONS_V; await this.saveMap();
     }
   }
-  saveMap() { try { fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(this.mapFile, JSON.stringify(this.map)); } catch (_) { /* best effort */ } }
+  async saveMap() { try { await this.sys.write(this.mapFile, JSON.stringify(this.map)); } catch (_) { /* best effort */ } }
   async wiki(params) {
     const body = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...params }).toString();
-    const r = await this.fetch(WIKI, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const r = await this.sys.fetch(WIKI, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body, timeout: 20000 });
     if (!r.ok) throw new Error('wiki ' + r.status);
     return (await r.json()).query || {};
   }
   /* entries: [{ key, img, name }] -> fills this.map[key] = thumbnail URL (or null + time, retried after a week). */
   async resolve(entries) {
+    await this.ready;
     const now = Date.now();
     const todo = entries.filter(e => e && e.key && !(this.map[e.key] && (this.map[e.key].u || now - this.map[e.key].t < WEEK)));
     for (let i = 0; i < todo.length; i += 16) { // up to 3 file names each: the wiki takes 50 titles per request
@@ -83,26 +89,20 @@ class Icons {
       }
       for (const e of batch) this.map[e.key] = found[e.key] ? { u: found[e.key] } : { u: null, t: now };
     }
-    if (todo.length) this.saveMap();
+    if (todo.length) await this.saveMap();
   }
   /* entries -> { key: data URL | null }, downloading what isn't on disk yet (4 at a time). */
   async get(entries) {
-    const out = {};
-    const need = entries.filter(e => { try { const b = fs.readFileSync(path.join(this.dir, safe(e.key))); if (isImg(b)) { out[e.key] = 'data:image/png;base64,' + b.toString('base64'); return false; } } catch (_) { /* not yet */ } return true; });
+    await this.ready;
+    const out = {}, need = [], file = e => this.sys.join(this.dir, safe(e.key));
+    for (const e of entries) { const u = await this.sys.image(file(e), null).catch(() => null); if (u) out[e.key] = u; else need.push(e); }
     if (!need.length) return out;
     try { await this.resolve(need); } catch (_) { /* offline: placeholders this time */ }
     let i = 0;
     const worker = async () => {
       while (i < need.length) {
         const e = need[i++], m = this.map[e.key];
-        if (!m || !m.u) { out[e.key] = null; continue; }
-        try {
-          const r = await this.fetch(m.u, { headers: { 'User-Agent': UA } });
-          const b = Buffer.from(await r.arrayBuffer());
-          if (!r.ok || !isImg(b) || b.length > 1.5e6) throw new Error('bad image');
-          fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(path.join(this.dir, safe(e.key)), b);
-          out[e.key] = 'data:image/png;base64,' + b.toString('base64');
-        } catch (_) { out[e.key] = null; }
+        out[e.key] = m && m.u ? await this.sys.image(file(e), m.u, 1.5e6).catch(() => null) : null;
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
@@ -110,4 +110,5 @@ class Icons {
   }
 }
 
-module.exports = { Icons, fileTitle, pageTitle, POWER_FILES, camel };
+  return { Icons, fileTitle, pageTitle, POWER_FILES, camel };
+});

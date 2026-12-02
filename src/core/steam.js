@@ -2,9 +2,15 @@
    Default: reads the player's public DBD achievement page as XML (no API key needed;
    Steam privacy setting "Game details" must be Public).
    Optional: the player's own Steam Web API key, used if the public page can't be read. */
-const R = require('./shared/roster');
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'steam', function (require) {
+const R = require('../shared/roster');
 
 const APP_ID = 381210; // Dead by Daylight on Steam
+let F = (u, o) => globalThis.fetch(u, o);
+const setFetch = f => { F = f; };
 
 function parseProfile(input) {
   const s = String(input || '').trim();
@@ -68,7 +74,7 @@ function mapAdepts(list) {
 
 async function getText(url) {
   let r;
-  try { r = await fetch(url, { headers: { 'User-Agent': 'Uro/0.1 (+https://urowesk.com)' }, signal: AbortSignal.timeout(15000) }); }
+  try { r = await F(url, { headers: { 'User-Agent': 'Uro (+https://urowesk.com)' }, timeout: 15000 }); }
   catch (e) { throw new Error('Couldn\'t reach Steam. Check your internet connection and try again.'); }
   if (!r.ok) throw new Error('Steam answered with error ' + r.status + '. Try again in a minute.');
   return r.text();
@@ -101,4 +107,5 @@ async function syncSteam({ profile, key }) {
   return mapAdepts(list);
 }
 
-module.exports = { syncSteam, parseProfile, parseAchievementXml, mapAdepts, lookup };
+  return { setFetch, syncSteam, parseProfile, parseAchievementXml, mapAdepts, lookup };
+});

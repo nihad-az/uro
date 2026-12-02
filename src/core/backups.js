@@ -3,18 +3,21 @@
    with a spreadsheet of the same name next to it (.xlsx: Summary, Killers, Survivors, All trials) for Excel or Google Sheets.
    Uro backs up once a day by itself, before "Delete logs", and whenever you press Back up now.
    The 30 newest files are kept. */
-const fs = require('fs');
-const path = require('path');
-const R = require('./shared/roster.js');
-const L = require('./shared/logic.js');
-const X = require('./xlsx');
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'backups', function (require) {
+const R = require('../shared/roster.js');
+const L = require('../shared/logic.js');
+const X = require('./xlsx.js');
 const KEEP = 30;
 
 const pad = n => String(n).padStart(2, '0');
 const stamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}-${pad(d.getMinutes())}`;
 
-function list(dir) {
-  try { return fs.readdirSync(dir).filter(f => /^Uro logs .*\.json$/.test(f)).sort().reverse(); } catch (_) { return []; }
+/* sys: the app's file access (Rust in the app, Node in the tests): read, write, remove, list, join. */
+async function list(sys, dir) {
+  try { return (await sys.list(dir)).map(e => e.name).filter(f => /^Uro logs .*\.json$/.test(f)).sort().reverse(); } catch (_) { return []; }
 }
 
 /* ---------- the spreadsheet ---------- */
@@ -55,28 +58,28 @@ function sheets(data, version, now) {
 
 /* Writes a backup (.json, only the logs) and its spreadsheet (.xlsx); returns { t, file, xlsx, count }.
    state (optional) lets the spreadsheet show win rules, adepts and streaks brought in. */
-function write(dir, matches, version, now, state) {
-  const d = new Date(now || Date.now());
-  fs.mkdirSync(dir, { recursive: true });
+async function write(sys, dir, matches, version, now, state) {
+  const d = new Date(now || Date.now()), have = new Set(await list(sys, dir));
   let name = `Uro logs ${stamp(d)}.json`, i = 2;
-  while (fs.existsSync(path.join(dir, name))) name = `Uro logs ${stamp(d)} (${i++}).json`;
-  const body = { app: 'Uro', kind: 'logs', version: { v: String(version || ''), wide: true }, created: d.toISOString(), count: matches.length, matches };
-  const file = path.join(dir, name), tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(body, null, 1)); fs.renameSync(tmp, file);
+  while (have.has(name)) name = `Uro logs ${stamp(d)} (${i++}).json`;
+  const body = { app: 'Uro', kind: 'logs', version: String(version || ''), created: d.toISOString(), count: matches.length, matches };
+  const file = sys.join(dir, name);
+  await sys.write(file, JSON.stringify(body, null, 1));
   let xlsx = file.replace(/\.json$/, '.xlsx');
-  try { fs.writeFileSync(xlsx, X.workbook(sheets({ matches, state: L.normState(state || {}) }, version, d.getTime()), d)); }
+  try { await sys.write(xlsx, await X.workbook(sheets({ matches, state: L.normState(state || {}) }, version, d.getTime()), d)); }
   catch (_) { xlsx = null; /* the JSON backup still counts; a spreadsheet open in Excel can't be overwritten */ }
-  for (const old of list(dir).slice(KEEP)) for (const f of [old, old.replace(/\.json$/, '.xlsx')]) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) { /* in use or gone */ } }
+  for (const old of (await list(sys, dir)).slice(KEEP)) for (const f of [old, old.replace(/\.json$/, '.xlsx')]) { try { await sys.remove(sys.join(dir, f)); } catch (_) { /* in use or gone */ } }
   return { t: d.getTime(), file, xlsx, count: matches.length };
 }
 
 /* Reads a backup (or an older full Uro export) and returns its trials, or throws a readable error. */
-function read(file) {
+async function read(sys, file) {
   let j;
-  try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { throw new Error('That file isn\'t a Uro backup.'); }
-  const ms = Array.isArray(j.matches) ? j.matches : null;
+  try { j = JSON.parse(await sys.read(file)); } catch (_) { throw new Error('That file isn\'t a Uro backup.'); }
+  const ms = j && Array.isArray(j.matches) ? j.matches : null;
   if (!ms) throw new Error('That file has no Uro logs in it.');
   return ms;
 }
 
-module.exports = { write, read, list, sheets, KEEP, stamp };
+  return { write, read, list, sheets, KEEP, stamp };
+});

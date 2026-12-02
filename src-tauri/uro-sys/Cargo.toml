@@ -1,0 +1,9 @@
+[package]
+name = "uro-sys"
+version = "0.12.0"
+edition = "2021"
+description = "Uro's system parts that need nothing but the Rust standard library: the OBS overlay server, file access limited to Uro's folders, image checks, base64 and start-with-the-computer. Tested on its own with `cargo test` (no downloads)."
+license = "MIT"
+publish = false
+
+[dependencies]

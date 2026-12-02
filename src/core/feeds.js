@@ -2,8 +2,14 @@
    - Codes:        DBD Coupons   https://www.dbdcoupons.com/   (reads the code list written into the page)
    - Queue times:  Dead by Queue https://www.deadbyqueue.com/  (uses the site's public API)
    Both sites' robots.txt allow crawlers. Uro checks gently: codes every 6 hours, queues every 10 minutes. */
+(function (root, name, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require);
+  else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
+})(typeof self !== 'undefined' ? self : this, 'feeds', function (require) {
 
-const UA = 'Uro/0.8 (DBD tracker by UroWesk; +https://urowesk.com)';
+const UA = 'Uro (DBD tracker by UroWesk; +https://urowesk.com)';
+let F = (u, o) => globalThis.fetch(u, o); // the app swaps in its own (no browser limits on other sites)
+const setFetch = f => { F = f; };
 
 const SOURCES = {
   codes: { name: 'DBD Coupons', url: 'https://www.dbdcoupons.com/' },
@@ -19,7 +25,7 @@ const REGIONS = {
 
 async function get(url, as) {
   let r;
-  try { r = await fetch(url, { headers: { 'User-Agent': UA, Accept: as === 'json' ? 'application/json' : 'text/html' }, signal: AbortSignal.timeout(15000) }); }
+  try { r = await F(url, { headers: { 'User-Agent': UA, Accept: as === 'json' ? 'application/json' : 'text/html' }, timeout: 15000 }); }
   catch (_) { throw new Error('Couldn\'t reach ' + new URL(url).hostname + '. Check your internet connection.'); }
   if (!r.ok) throw new Error(new URL(url).hostname + ' answered with error ' + r.status + '.');
   return as === 'json' ? r.json() : r.text();
@@ -96,4 +102,5 @@ async function fetchQueues() {
 const CACHE_MS = 60 * 60 * 1000;
 function isStale(entry, now) { return !entry || !entry.t || !((now || Date.now()) - entry.t < CACHE_MS); }
 
-module.exports = { CACHE_MS, isStale, SOURCES, REGIONS, fetchCodes, fetchQueues, parseCodesPage, shapeQueues };
+  return { setFetch, CACHE_MS, isStale, SOURCES, REGIONS, fetchCodes, fetchQueues, parseCodesPage, shapeQueues };
+});
