@@ -1,0 +1,110 @@
+{
+  "name": "uro",
+  "productName": "Uro",
+  "version": "0.8.0",
+  "description": "Dead by Daylight streak, adept and challenge tracker by UroWesk",
+  "main": "src/main.js",
+  "author": "UroWesk",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js",
+    "dist": "electron-builder --win",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux",
+    "site": "node scripts/build-site.js"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.urowesk.uro",
+    "productName": "Uro",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Uro-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Uro-Setup-${version}.exe",
+      "shortcutName": "Uro"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon-512.png",
+      "category": "public.app-category.games",
+      "artifactName": "Uro-${version}-mac.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon-512.png",
+      "category": "Game",
+      "artifactName": "Uro-${version}-linux-${arch}.${ext}",
+      "maintainer": "UroWesk"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nihad-az",
+        "repo": "uro",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "homepage": "https://urowesk.com",
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  }
+}

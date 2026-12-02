@@ -1,0 +1,45 @@
+# Builds Uro for Windows, macOS and Linux and attaches the files to a GitHub release.
+# The latest*.yml and .blockmap files are what installed copies of Uro read to update themselves.
+# Push a tag like v0.8.0 (git tag v0.8.0 && git push --tags) and the six downloads appear on the release:
+#   Uro-Setup-0.8.0.exe, Uro-0.8.0-win-x64.zip, Uro-0.8.0-mac.dmg, Uro-0.8.0-mac.zip,
+#   Uro-0.8.0-linux-x64.AppImage, Uro-0.8.0-linux-x64.zip  (the names the website links to)
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned builds; see README to add signing later
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.yml
+            dist/*.blockmap

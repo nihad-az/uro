@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' file: data:; connect-src 'self'">
+<title>Uro · live demo</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Special+Elite&family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 2v6m0 0a5 5 0 1 0 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17 13l2.5-2.5M17 13l-2.8-1.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3c-4.4 0-7.5 3-7.5 7 0 2.3 1 3.8 2.5 4.8V18h2v2h1.5v-2h3v2H15v-2h2v-3.2c1.5-1 2.5-2.5 2.5-4.8 0-4-3.1-7-7.5-7z" fill="currentColor"/><circle cx="9" cy="11" r="1.8" fill="#0a0708"/><circle cx="15" cy="11" r="1.8" fill="#0a0708"/></symbol>
+  <symbol id="i-case" viewBox="0 0 24 24"><path d="M9 5h6v2H9z" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="7" width="18" height="13" rx="1.5" fill="currentColor"/><path d="M12 10.5v6M9 13.5h6" stroke="#111" stroke-width="2.2"/></symbol>
+  <symbol id="i-glass" viewBox="0 0 24 24"><path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.5c1 2 1 5 0 7-1-2-1-5 0-7z" fill="currentColor"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-vial" viewBox="0 0 24 24"><path d="M9 2h6M10 2v6L5 18a2.5 2.5 0 0 0 2.2 4h9.6a2.5 2.5 0 0 0 2.2-4l-5-10V2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 15h9l1.5 3.5H6z" fill="currentColor"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path d="M4 4c5 1.6 11 1.6 16 0v7c0 6-4 10-8 11-4-1-8-5-8-11z" fill="currentColor"/><path d="M7 10.5c1.2-.9 2.8-.9 4 0M13 10.5c1.2-.9 2.8-.9 4 0M9 16c2 1.2 4 1.2 6 0" fill="none" stroke="#0a0708" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="shell">
+<aside class="side">
+  <button class="wordmark" id="mark" type="button" aria-label="Uro">
+    <svg viewBox="0 14 220 86" aria-hidden="true">
+      <defs><linearGradient id="rim" x1="0" x2="1"><stop offset="0" stop-color="#8a6a2a"/><stop offset=".5" stop-color="#ecd08a"/><stop offset="1" stop-color="#8a6a2a"/></linearGradient>
+        <radialGradient id="eyeR" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#ffb070"/><stop offset=".35" stop-color="#ff2a3a"/><stop offset="1" stop-color="#ff2a3a" stop-opacity="0"/></radialGradient></defs>
+      <text x="110" y="74" text-anchor="middle" class="wm">URO</text>
+      <g class="shades" transform="translate(0 22)">
+        <path d="M6 30H214" stroke="url(#rim)" stroke-width="3"/>
+        <path class="lens" d="M14 30h76l-4 20c-1.5 7-6 10-13 10H33c-7 0-11.5-3-13-10z"/>
+        <path class="lens" d="M130 30h76l-6 20c-1.5 7-6 10-13 10h-40c-7 0-11.5-3-13-10z"/>
+        <path d="M90 32c7-5 33-5 40 0" fill="none" stroke="url(#rim)" stroke-width="3"/>
+        <path class="glow" d="M14 30h76l-4 20c-1.5 7-6 10-13 10H33c-7 0-11.5-3-13-10z"/>
+        <path class="glow" d="M130 30h76l-6 20c-1.5 7-6 10-13 10h-40c-7 0-11.5-3-13-10z"/>
+        <path class="shine" d="M24 35h22M140 35h22" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </button>
+  <nav id="nav">
+    <a href="#log"><svg><use href="#i-hook"/></svg><span>Log</span></a>
+    <a href="#adepts"><svg><use href="#i-skull"/></svg><span>Adepts</span></a>
+    <a href="#codes"><svg><use href="#i-case"/></svg><span>Codes</span><b class="nbadge" id="codeBadge" hidden></b></a>
+    <a href="#queues"><svg><use href="#i-glass"/></svg><span>Queues</span></a>
+    <a href="#overlay-setup"><svg><use href="#i-eye"/></svg><span>Overlay</span></a>
+    <a href="#connections"><svg><use href="#i-link"/></svg><span>Connections</span></a>
+    <a href="#theme"><svg><use href="#i-mask"/></svg><span>Theme</span></a>
+    <a href="#data"><svg><use href="#i-vial"/></svg><span>Data</span></a>
+  </nav>
+  <figure class="quote" id="quote"><blockquote id="headQuip"></blockquote><figcaption>Albert Wesker</figcaption></figure>
+  <a class="mainchip" id="mainChip" href="#theme" hidden><span class="mp" id="mainPic"></span><span><b id="mainName"></b><small id="mainRole"></small></span></a>
+</aside>
+
+<main>
+  <p class="status" id="status" hidden></p>
+  <div class="update" id="update" hidden role="status"><span id="updText"></span><button class="btn red" type="button" id="updBtn"></button></div>
+
+  <section id="v-log" class="grid2" hidden>
+    <div class="stack">
+      <div class="card shot" id="shot" hidden></div>
+      <div class="card stack">
+        <div class="seg" id="role"><button type="button" data-r="k" aria-pressed="true">Killer</button><button type="button" data-r="s" aria-pressed="false">Survivor</button></div>
+        <select id="char" aria-label="Character"></select>
+        <div class="res" id="res"></div>
+        <div class="row between"><label class="check"><input type="checkbox" id="adept"> Adept</label><button class="btn ghost" type="button" id="undo">Undo</button></div>
+      </div>
+      <div class="card stack">
+        <h3>Hotkeys <label class="check right"><input type="checkbox" id="hkOn"> On</label></h3>
+        <div class="hk">
+          <div><kbd>Ctrl Alt 0–4</kbd><span>Kills</span></div>
+          <div><kbd>Ctrl Alt E</kbd><span>Escaped</span></div>
+          <div><kbd>Ctrl Alt D</kbd><span>Died</span></div>
+          <div><kbd>Ctrl Alt A</kbd><span>Adept</span></div>
+          <div><kbd>Ctrl Alt U</kbd><span>Undo</span></div>
+        </div>
+        <p class="hint" id="hkErr"></p>
+        <div class="row between"><span></span><button class="btn danger" type="button" id="wipe">Delete all data</button></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <div class="hud"><div class="gwrap"><div class="kp" id="kp" aria-hidden="true"></div><svg class="gauge" id="gauge" viewBox="0 0 220 220" role="img" aria-label="Current win streak"></svg></div><div class="stats" id="stats"></div></div>
+      </div>
+      <div class="card foryou" id="forYou" hidden><h3>For you</h3><ul id="suggest"></ul></div>
+      <div class="card"><ul class="recent" id="recent"></ul></div>
+    </div>
+  </section>
+
+  <section id="v-theme" class="stack" hidden>
+    <div class="card stack">
+      <h3>Your main</h3>
+      <div class="seg" id="mainRoleSeg"><button type="button" data-m="">Default</button><button type="button" data-m="k">Killer main</button><button type="button" data-m="s">Survivor main</button></div>
+      <p class="hint" id="themeHint"></p>
+    </div>
+    <div class="card" id="mainGridCard" hidden><div class="row between"><h3 id="mainGridTitle">Pick your killer</h3><input type="search" id="mainFind" placeholder="Search" aria-label="Search characters"></div><div class="mgrid" id="mainGrid"></div></div>
+  </section>
+
+  <section id="v-adepts" class="stack" hidden>
+    <div class="grid2" id="adeptBars"></div>
+    <div class="seg small" id="adeptFilter"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="left" aria-pressed="false">Missing</button></div>
+    <div class="card"><h3>Killers</h3><div class="slots" id="adeptK"></div></div>
+    <div class="card"><h3>Survivors</h3><div class="slots" id="adeptS"></div></div>
+  </section>
+
+  <section id="v-codes" class="stack" hidden>
+    <div class="cases" id="codeList"></div>
+    <p class="credit" id="codesCredit"></p>
+  </section>
+
+  <section id="v-queues" class="stack" hidden>
+    <div class="grid2">
+      <div class="card stack">
+        <select id="region" aria-label="Region"></select>
+        <div class="qbig" id="qbig"></div>
+      </div>
+      <div class="card"><h3>Events</h3><div id="events"></div></div>
+    </div>
+    <div class="card"><div class="scroll"><table class="qt" id="qtable"></table></div></div>
+    <p class="credit" id="queuesCredit"></p>
+  </section>
+
+  <section id="v-overlay-setup" class="grid2" hidden>
+    <div class="stack">
+      <div class="checker" id="ovPreview"></div>
+      <div class="card stack">
+        <select id="ovRole" aria-label="Show streak for"><option value="auto">Last role played</option><option value="k">Killer</option><option value="s">Survivor</option></select>
+        <label class="check"><input type="checkbox" id="ovBest"> Best streak</label>
+        <label class="check"><input type="checkbox" id="ovToday"> Today</label>
+      </div>
+    </div>
+    <div class="card stack">
+      <h3>OBS browser source</h3>
+      <div class="urlrow"><code id="ovUrl">Starting…</code><button class="btn" type="button" id="ovCopy">Copy</button></div>
+      <p class="hint">480 × 150</p>
+    </div>
+  </section>
+
+  <section id="v-connections" class="stack" hidden>
+    <div class="grid2">
+      <div class="card stack">
+        <h3>Steam</h3>
+        <input type="text" id="stProfile" placeholder="Steam profile link" maxlength="200" aria-label="Steam profile link">
+        <div class="row"><button class="btn red" type="button" id="stSync">Sync adepts</button><label class="check"><input type="checkbox" id="stAuto"> Auto</label></div>
+        <p class="hint" id="stInfo"></p>
+        <details><summary class="hint">API key</summary>
+          <input type="password" id="stKey" autocomplete="off" maxlength="64" aria-label="Steam Web API key" placeholder="Only if your profile is private">
+          <div class="row" style="margin-top:8px"><button class="btn" type="button" id="stKeySave">Save</button><button class="btn ghost" type="button" id="stKeyDel">Remove</button><span class="hint" id="stKeyState"></span></div>
+        </details>
+      </div>
+      <div class="card stack">
+        <h3>Screenshots</h3>
+        <div class="urlrow"><code id="shDir">No folder</code><button class="btn" type="button" id="shPick">Choose</button></div>
+        <label class="check"><input type="checkbox" id="shWatch"> Watch folder</label>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card stack">
+        <h3>Codes</h3>
+        <label class="check"><input type="checkbox" id="codeAlerts"> Notify on new codes</label>
+      </div>
+      <div class="card stack" id="usageCard">
+        <h3>Player count</h3>
+        <label class="check"><input type="checkbox" id="usageOn"> Count me in Uro's player count</label>
+        <p class="hint">Once a day Uro sends a random ID, its version and your OS. Nothing else: no name, no Steam, no matches.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-data" class="stack" hidden>
+    <div class="grid2">
+      <div class="card stack">
+        <h3>Backup</h3>
+        <div class="row"><button class="btn" type="button" id="exp">Copy backup</button><button class="btn ghost" type="button" id="showFile">Show file</button></div>
+        <p class="hint" id="expMsg"></p>
+        <textarea id="impText" rows="3" placeholder="Paste a backup" aria-label="Backup to restore"></textarea>
+        <div class="row"><button class="btn" type="button" id="imp">Restore</button></div>
+      </div>
+      <div class="card stack">
+        <h3>Killer win <span class="cnt" id="appVer"></span></h3>
+        <select id="kWin" aria-label="Killer win rule"><option value="3">3+ kills</option><option value="4">4 kills</option><option value="2">2+ kills</option></select>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div class="welcome" id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="wTitle">
+  <div class="wbox">
+    <h2 id="wTitle">Who do you main?</h2>
+    <div class="wpick">
+      <button type="button" data-w="k"><svg><use href="#i-hook"/></svg><b>Killer</b><span>Killer theme, killer goals</span></button>
+      <button type="button" data-w="s"><svg><use href="#i-case"/></svg><b>Survivor</b><span>Survivor theme, survivor goals</span></button>
+    </div>
+    <button type="button" class="btn ghost" data-w="">Keep the default look</button>
+  </div>
+</div>
+
+<script src="demo.js"></script>
+<script src="../shared/roster.js"></script>
+<script src="../shared/themes.js"></script>
+<script src="../shared/logic.js"></script>
+<script src="bg.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
