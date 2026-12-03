@@ -1,6 +1,6 @@
 /* Builds the website's live demo: copies the real app window (src/renderer + src/shared) into
    site/uro/app/ and adds demo.js, which feeds it sample data. Run with `npm run site` after changing the app.
-   The website itself (site/index.html, site/uro/*.html, site/css, site/js) is hand-written. */
+   The website pages themselves are React (web/), built by scripts/build-web.js. */
 const fs = require('fs');
 const path = require('path');
 

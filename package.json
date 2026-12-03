@@ -12,9 +12,13 @@
     "build": "tauri build",
     "test": "node test/run.js",
     "test:rust": "cd src-tauri/uro-sys && cargo test",
-    "site": "node scripts/build-site.js"
+    "site": "node scripts/build-site.js && node scripts/build-web.js",
+    "web": "node scripts/build-web.js"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "2.13.0",
+    "esbuild": "0.28.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   }
 }
