@@ -25,6 +25,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # the tag must match the app's version, or copies would update to a build that still calls itself the old version
+      - name: Tag matches package.json and Cargo.toml
+        run: |
+          tag="${GITHUB_REF_NAME#v}"; tag="${tag%%-*}"
+          pkg=$(node -p "require('./package.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          echo "tag $tag · package.json $pkg · Cargo.toml $cargo"
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$cargo" ]; then echo "::error::Set the version to $tag in package.json and src-tauri/Cargo.toml before tagging."; exit 1; fi
       - run: npm test
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test

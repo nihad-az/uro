@@ -1,6 +1,6 @@
 [package]
 name = "uro"
-version = "0.13.0"
+version = "0.13.2"
 description = "Uro: Dead by Daylight streak tracker by UroWesk"
 authors = ["UroWesk"]
 license = "MIT"

@@ -545,7 +545,7 @@
     const btn = $('#updBtn');
     if (x.state === 'downloading') { $('#updText').textContent = `Downloading Uro ${x.version || ''}… ${x.pct || 0}%`; btn.hidden = true; }
     else if (x.state === 'ready') { $('#updText').textContent = `Uro ${x.version} is ready.`; btn.hidden = false; btn.textContent = 'Restart to update'; }
-    else { $('#updText').textContent = `Uro ${x.version} is out.`; btn.hidden = false; btn.textContent = 'Download'; }
+    else { $('#updText').textContent = x.error ? `Uro ${x.version} couldn't install by itself. Download it here.` : `Uro ${x.version} is out.`; $('#updText').title = x.error || ''; btn.hidden = false; btn.textContent = 'Download'; }
   }
 
   /* ---------- overlay, connections ---------- */

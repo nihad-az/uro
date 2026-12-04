@@ -183,7 +183,10 @@
         }
         const n = await M.updater.checkGitHub(CFG.repo, info.version, sys.fetch);
         if (n) { updateState = { state: 'available', version: n.version, url: CFG.downloadPage || n.url }; broadcast(); }
-      } catch (_) { if (updateState && updateState.state === 'downloading') { updateState = null; broadcast(); } /* offline: next time */ }
+      } catch (e) {
+        // the download or its signature check failed: don't just vanish, offer the download page instead
+        if (updateState && updateState.state === 'downloading') { updateState = { state: 'available', version: updateState.version, url: CFG.downloadPage || `https://github.com/${CFG.repo}/releases/latest`, error: String((e && e.message) || e).slice(0, 200) }; broadcast(); }
+      }
       finally { updBusy = false; }
     }
 
