@@ -164,7 +164,11 @@ body.uro .gwrap .kp.on{opacity:.42;filter:grayscale(.3) sepia(.5) saturate(2.4) 
 .ev{display:grid;padding:6px 0}.ev b{font-size:16px}.ev span{font-size:14px;color:var(--mute)}
 /* misc */
 .urlrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.urlrow code{flex:1 1 200px;font-size:14px;padding:10px 12px;border:1px solid var(--line);background:#08090a;overflow-wrap:anywhere}
+.urlrow code{flex:1 1 200px;font-size:14px;padding:10px 12px;border:1px solid var(--line);background:#08090a;overflow-wrap:anywhere;transition:color .25s,text-shadow .25s}
+/* the overlay link is blurred until you choose to show it (private on stream) */
+.urlrow code.masked{color:transparent;text-shadow:0 0 9px #ece6dccc;user-select:none;-webkit-user-select:none}
+.eyebtn{display:inline-flex;align-items:center;gap:8px}.eyebtn svg{width:18px;height:18px}
+.eyebtn[aria-pressed=true] .slash{display:none}
 .hk{display:grid;gap:6px}.hk div{display:flex;gap:12px;align-items:center}.hk span{color:var(--mute)}
 details summary{cursor:var(--cur-pt,pointer);min-height:32px;display:flex;align-items:center}
 .toast{position:fixed;left:calc(50% + var(--side) / 2);bottom:22px;transform:translateX(-50%);background:#0b0c0ef0;border-left:3px solid var(--red);color:#fff;padding:10px 18px;font:400 15px var(--stencil);letter-spacing:.08em;display:none;z-index:9;max-width:80vw}

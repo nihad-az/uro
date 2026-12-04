@@ -707,6 +707,12 @@
   $('#ovRole').onchange = e => setState(s => { s.settings.ov.role = e.target.value; });
   $('#ovMode').onchange = e => setState(s => { s.settings.ov.mode = e.target.value; });
   $('#ovCopy').onclick = () => data.overlay && api.copyText(data.overlay).then(() => toast('Copied'));
+  // the link starts blurred every time, so it never shows on stream by accident
+  $('#ovShow').onclick = () => {
+    const show = $('#ovUrl').classList.toggle('masked') === false;
+    $('#ovShow').setAttribute('aria-pressed', show); $('#ovShow').title = show ? 'Hide the link' : 'Show the link';
+    $('#ovShow span').textContent = show ? 'Hide' : 'Show';
+  };
   $('#stProfile').addEventListener('change', e => setState(s => { s.settings.steam.profile = e.target.value.trim(); }));
   $('#stAuto').onchange = e => setState(s => { s.settings.steam.auto = e.target.checked; });
   $('#stSync').onclick = async () => {
