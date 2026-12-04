@@ -1,7 +1,8 @@
 /* Community feeds shown in Uro, always credited to their source:
    - Codes:        DBD Coupons   https://www.dbdcoupons.com/   (reads the code list written into the page)
    - Queue times:  Dead by Queue https://www.deadbyqueue.com/  (uses the site's public API)
-   Both sites' robots.txt allow crawlers. Uro checks gently: codes every 6 hours, queues every 10 minutes. */
+   Both sites' robots.txt allow crawlers. Uro checks gently: codes every hour; queue times every 2 minutes, which is one small request
+   (regions, bonuses and events, which rarely change, are fetched once an hour). */
 (function (root, name, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require);
   else { const M = root.UroMods = root.UroMods || {}; M[name] = factory(p => { const n = String(p).replace(/^.*\//, '').replace(/\.js$/, ''); return M[n] || root['Uro' + n[0].toUpperCase() + n.slice(1)]; }); }
@@ -88,19 +89,24 @@ function shapeQueues(queues, regions, incentives, misc) {
     online: misc ? misc.online !== false : true
   };
 }
-async function fetchQueues() {
+let extras = null; // regions, bloodpoint bonuses and events: { r, i, m, t }, refreshed hourly
+async function fetchQueues(now) {
+  now = now || Date.now();
+  const fresh = extras && now - extras.t < CACHE_MS;
   const [q, r, i, m] = await Promise.all([
     get('https://api2.deadbyqueue.com/queues', 'json'),
-    get('https://api2.deadbyqueue.com/regions', 'json'),
-    get('https://api.deadbyqueue.com/matchincentives/all', 'json').catch(() => []),
-    get('https://api2.deadbyqueue.com/misc', 'json').catch(() => null)
+    fresh ? extras.r : get('https://api2.deadbyqueue.com/regions', 'json'),
+    fresh ? extras.i : get('https://api.deadbyqueue.com/matchincentives/all', 'json').catch(() => []),
+    fresh ? extras.m : get('https://api2.deadbyqueue.com/misc', 'json').catch(() => null)
   ]);
+  if (!fresh) extras = { r, i, m, t: now };
   return shapeQueues(q, r, i, m);
 }
 
-/* Cache rule: a scraped feed is kept for an hour before Uro fetches it again. */
-const CACHE_MS = 60 * 60 * 1000;
-function isStale(entry, now) { return !entry || !entry.t || !((now || Date.now()) - entry.t < CACHE_MS); }
+/* Cache rules: codes are kept for an hour before Uro fetches them again; queue times for 2 minutes,
+   so Uro follows Dead by Queue as it updates. */
+const CACHE_MS = 60 * 60 * 1000, QUEUE_MS = 2 * 60 * 1000;
+function isStale(entry, now, ms) { return !entry || !entry.t || !((now || Date.now()) - entry.t < (ms || CACHE_MS)); }
 
-  return { setFetch, CACHE_MS, isStale, SOURCES, REGIONS, fetchCodes, fetchQueues, parseCodesPage, shapeQueues };
+  return { setFetch, CACHE_MS, QUEUE_MS, isStale, SOURCES, REGIONS, fetchCodes, fetchQueues, parseCodesPage, shapeQueues };
 });

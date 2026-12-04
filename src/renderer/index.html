@@ -81,7 +81,7 @@
       </div>
       <section class="card fold foryou" id="forYou" data-fold="foryou" hidden>
         <button type="button" class="foldhead" aria-expanded="true"><h3>For you</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="foldbody"><div><ul id="suggest"></ul></div></div>
+        <div class="foldbody"><div><ul id="suggest"></ul><div class="sughidden" id="sugHidden" hidden></div></div></div>
       </section>
       <section class="card fold" data-fold="hotkeys">
         <button type="button" class="foldhead" aria-expanded="true"><h3>Hotkeys</h3><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -118,6 +118,7 @@
     </div>
     <div class="card stack custom" id="customCard">
       <div class="row between"><h3 style="margin:0">Custom theme</h3><label class="check"><input type="checkbox" id="cuOn"> Use my own theme</label></div>
+      <p class="hint" id="cuUro" hidden>Works with The Mastermind too: while your own theme is on, he keeps your colours instead of switching to Uroboros mode.</p>
       <div class="cugrid" id="cuBody">
         <label class="field"><span>Main colour</span><span class="sw"><input type="color" id="cuA" aria-label="Main colour"><code id="cuAv"></code></span></label>
         <label class="field"><span>Second colour</span><span class="sw"><input type="color" id="cuB" aria-label="Second colour"><code id="cuBv"></code></span></label>

@@ -111,7 +111,7 @@
       if (s.auto && s.profile) steamTimer = setInterval(() => runSteamSync(true), 30 * 60 * 1000);
     }
 
-    /* ---- community feeds: codes (DBD Coupons) and queue times (Dead by Queue), cached for an hour ---- */
+    /* ---- community feeds: codes (DBD Coupons) and queue times (Dead by Queue), codes cached for an hour, queue times for 2 minutes ---- */
     async function refreshCodes(manual) {
       const f = store.data.feeds;
       try {
@@ -130,10 +130,12 @@
       try { f.queues = { data: await feeds.fetchQueues(), t: Date.now(), error: null }; store.save(); broadcast(manual ? { toast: 'Queue times updated from Dead by Queue' } : null); }
       catch (e) { f.queues = { ...f.queues, error: String(e.message || e) }; broadcast(manual ? { toast: f.queues.error } : null); }
     }
+    // checked every 30 seconds; a feed is fetched when its cache is old, at most once per retry gap (so being offline stays quiet)
+    const tried = { codes: 0, queues: 0 };
     function refreshStaleFeeds() {
       const f = store.data.feeds, now = Date.now();
-      if (feeds.isStale(f.codes, now)) refreshCodes(false);
-      if (feeds.isStale(f.queues, now)) refreshQueues(false);
+      if (feeds.isStale(f.codes, now) && now - tried.codes > 5 * 60 * 1000) { tried.codes = now; refreshCodes(false); }
+      if (feeds.isStale(f.queues, now, feeds.QUEUE_MS) && now - tried.queues > feeds.QUEUE_MS - 5000) { tried.queues = now; refreshQueues(false); }
     }
 
     function applySettings() { registerHotkeys(); applySteamTimer(); host.setPrefs({ closeToTray: store.data.state.settings.tray !== false }).catch(() => {}); }
@@ -259,7 +261,7 @@
     /* ---- start up (same order as before) ---- */
     applySettings();
     atMidnight();
-    refreshStaleFeeds(); timers.push(setInterval(refreshStaleFeeds, 5 * 60 * 1000));
+    refreshStaleFeeds(); timers.push(setInterval(refreshStaleFeeds, 30 * 1000)); // queue times every 2 minutes, codes hourly
     const social = new M.social.Social({ fetchImpl: sys.fetch, state: store.data.social, enabled: () => store.data.state.settings.notify,
       onChange: x => { store.data.social = { video: x.video, live: x.live, seenVideo: x.seenVideo }; store.save(); broadcast(); },
       notify: (title, body, url) => notify(body, title, url) }).start();

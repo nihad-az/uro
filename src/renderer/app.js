@@ -194,9 +194,10 @@
     skRole = skRole || st().settings.main.role || role;
     document.querySelectorAll('#skRole button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === skRole));
     $('#skEdit').hidden = skEditing || skRole === 'q'; $('#skBar').hidden = !skEditing; $('#skSort').disabled = skEditing;
+    if (document.activeElement !== $('#skSort')) $('#skSort').value = st().settings.skSort; // the sort you picked last time
     if (skRole === 'q') return renderSquads();
     $('#skHint').textContent = skEditing ? 'Bringing in streaks: fill in only the characters you have streaks with.' : 'Every character keeps their own streak. Click one to play them.';
-    const sort = $('#skSort').value, rows = ids(skRole).map(id => ({ id, ...L.charStreak(data, id) }));
+    const sort = st().settings.skSort, rows = ids(skRole).map(id => ({ id, ...L.charStreak(data, id) }));
     const by = { cur: (a, b) => b.cur - a.cur || b.best - a.best, best: (a, b) => b.best - a.best || b.cur - a.cur, trials: (a, b) => b.trials - a.trials, name: (a, b) => CH[a.id].name.localeCompare(CH[b.id].name) }[sort];
     if (!skEditing) rows.sort((a, b) => by(a, b) || ids(skRole).indexOf(a.id) - ids(skRole).indexOf(b.id));
     const key = JSON.stringify([skRole, sort, skEditing, rows]); if ($('#skList').dataset.key === key) return; $('#skList').dataset.key = key;
@@ -214,7 +215,7 @@
   }
   function renderSquads() {
     $('#skHint').textContent = 'Every group of teammates keeps its own streak (same names in any order). Click one to play with them.';
-    const sort = $('#skSort').value, cur = L.squadKey(st().settings.squad.names), rows = L.squads(data);
+    const sort = st().settings.skSort, cur = L.squadKey(st().settings.squad.names), rows = L.squads(data);
     const by = { cur: (a, b) => b.cur - a.cur || b.best - a.best, best: (a, b) => b.best - a.best || b.cur - a.cur, trials: (a, b) => b.trials - a.trials, name: (a, b) => a.label.localeCompare(b.label) }[sort];
     rows.sort((a, b) => by(a, b) || b.last - a.last);
     const key = JSON.stringify(['q', sort, cur, rows]); if ($('#skList').dataset.key === key) return; $('#skList').dataset.key = key;
@@ -224,7 +225,7 @@
       : '<p class="hint">No squad trials yet. On the Log tab pick Survivor, then Squad, and type your teammates\' names.</p>';
   }
   $('#skRole').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !skEditing) { skRole = b.dataset.r; render(); } });
-  $('#skSort').onchange = () => render();
+  $('#skSort').onchange = e => setState(s => { s.settings.skSort = e.target.value; }); // saved, so it survives restarts and updates
   $('#skEdit').onclick = () => { skEditing = true; render(); const f = $('#skList input'); if (f) f.focus(); };
   $('#skCancel').onclick = () => { skEditing = false; render(); };
   $('#skSave').onclick = () => {
@@ -276,7 +277,7 @@
   /* ---------- queues (Dead by Queue) ---------- */
   function renderQueues() {
     const f = data.feeds.queues, q = f.data, reg = st().settings.region, rows = q ? q.rows : [];
-    $('#queuesCredit').innerHTML = credit(f, data.feeds.sources.queues);
+    $('#queuesCredit').innerHTML = credit(q && q.updated ? { ...f, t: q.updated } : f, data.feeds.sources.queues); // when Dead by Queue last updated
     const sel = $('#region');
     if (document.activeElement !== sel) sel.innerHTML = (rows.length ? rows : [{ id: reg, name: reg }]).map(r => `<option value="${esc(r.id)}"${r.id === reg ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
     const me = rows.find(r => r.id === reg);
@@ -288,18 +289,34 @@
     $('#events').innerHTML = ev.length ? ev.map(e => `<div class="ev"><b>${esc(e.name)}</b><span>${e.now ? 'Live · ends ' + d(e.end) : d(e.start) + ' – ' + d(e.end)}</span></div>`).join('') : '<p class="hint">None announced.</p>';
   }
 
-  /* ---------- For you ---------- */
+  /* ---------- For you: tips you can hide one kind at a time; hidden ones fold into one small line ---------- */
+  let sugShowHidden = false;
   function renderSuggest() {
-    const list = L.suggest(data, data.feeds), box = $('#forYou');
-    box.hidden = !list.length;
-    $('#suggest').innerHTML = list.map((x, i) => `<li><button type="button" data-sg="${i}"><b>${esc(x.text)}</b><span>${esc(x.sub || '')}</span></button></li>`).join('');
+    const list = L.suggest(data, data.feeds), box = $('#forYou'), hide = st().settings.hideSug;
+    const hidden = L.SUG_KEYS.filter(k => hide[k]);
+    box.hidden = !st().settings.main.role || (!list.length && !hidden.length);
+    const key = JSON.stringify([list, hidden, sugShowHidden]); if (box.dataset.key === key) return; box.dataset.key = key;
+    const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    $('#suggest').innerHTML = list.map((x, i) => `<li><button type="button" data-sg="${i}"><b>${esc(x.text)}</b><span>${esc(x.sub || '')}</span></button><button type="button" class="sghide" data-hide="${x.key}" title="Hide this tip" aria-label="Hide: ${esc(L.SUG_NAMES[x.key])}">${eye}</button></li>`).join('')
+      || '<li class="empty">All tips are hidden.</li>';
+    $('#sugHidden').hidden = !hidden.length;
+    $('#sugHidden').innerHTML = !hidden.length ? '' : `<button type="button" class="sglink" data-toggle aria-expanded="${sugShowHidden}">${hidden.length} hidden ${sugShowHidden ? '▴' : '▾'}</button>`
+      + (sugShowHidden ? hidden.map(k => `<button type="button" class="sgchip" data-unhide="${k}" title="Show again">${esc(L.SUG_NAMES[k])}<i>+</i></button>`).join('') + (hidden.length > 1 ? '<button type="button" class="sglink" data-unhide="*">Show all</button>' : '') : '');
     box._list = list;
   }
   $('#suggest').addEventListener('click', e => {
+    const h = e.target.closest('[data-hide]');
+    if (h) { const k = h.dataset.hide; setState(s => { s.settings.hideSug[k] = true; }); toast(`Hidden: ${L.SUG_NAMES[k]}. Bring it back under "hidden".`); return; }
     const b = e.target.closest('[data-sg]'); if (!b) return; const x = $('#forYou')._list[+b.dataset.sg]; if (!x) return;
-    if (x.char) { role = CH[x.char].r; setState(s => { s.settings.last[role] = x.char; if (x.adept) s.settings.adeptMode = true; }); if (x.adept) toast('Adept on for ' + cname(x.char)); }
+    if (x.char) { role = CH[x.char].r; setState(s => { s.settings.last[role] = x.char; if (role === 'k' && !L.DUO_KILLERS.includes(x.char)) s.settings.mode.k = 'solo'; if (x.adept) s.settings.adeptMode = true; }); if (x.adept) toast('Adept on for ' + cname(x.char)); }
     if (x.go === 'adepts') adeptFilter = 'left';
     if (x.go && x.go !== view) location.hash = '#' + x.go;
+  });
+  $('#sugHidden').addEventListener('click', e => {
+    if (e.target.closest('[data-toggle]')) { sugShowHidden = !sugShowHidden; renderSuggest(); return; }
+    const u = e.target.closest('[data-unhide]'); if (!u) return; const k = u.dataset.unhide;
+    if (k === '*' || Object.keys(st().settings.hideSug).length <= 1) sugShowHidden = false; // nothing left hidden: fold the line away
+    setState(s => { if (k === '*') s.settings.hideSug = {}; else delete s.settings.hideSug[k]; });
   });
 
   /* ---------- Theme tab: pick a main ---------- */
@@ -330,6 +347,7 @@
     $('#cuAv').textContent = c.a; $('#cuBv').textContent = c.b;
     for (const [id, v] of [['#cuBg', c.bg], ['#cuFont', c.font], ['#cuCur', c.cursor]]) document.querySelectorAll(id + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
     $('#cuFromMain').hidden = !st().settings.main.id;
+    $('#cuUro').hidden = st().settings.main.id !== 'k28' && st().settings.last.k !== 'k28';
   }
   const setCustom = fn => setState(s => { fn(s.settings.custom); s.settings.custom.on = true; });
   $('#cuOn').onchange = e => setState(s => { s.settings.custom.on = e.target.checked; });
@@ -347,8 +365,9 @@
   $('#mainFind').addEventListener('input', () => renderTheme());
   $('#mainGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-main]'); if (!b) return; const id = b.dataset.main, r = CH[id].r;
-    weskerEgg = false; role = r;
-    setState(s => { s.settings.main = { role: r, id }; s.settings.last[r] = id; s.settings.asked = true; if (s.settings.ov.role !== 'auto') s.settings.ov.role = r; });
+    weskerEgg = false;
+    // only the theme changes: the Log keeps the killer or survivor (and role and mode) you had picked
+    setState(s => { s.settings.main = { role: r, id }; s.settings.asked = true; if (s.settings.ov.role !== 'auto') s.settings.ov.role = r; });
     toast(id === 'k28' ? 'The Mastermind. Of course.' : 'Uro is now themed after ' + cname(id));
     if (window.uroGlint) window.uroGlint();
   });
@@ -387,10 +406,18 @@
       s: `<path d="M3 3 3 21 8 16.5 11.5 24 14.5 22.6 11.2 15.3 17.5 15Z" fill="#0b0b0d" stroke="${a}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="6.2" cy="9.5" r="2.2" fill="${b}"/>`,
       uro: `<path d="M2 2 2 22 7.5 16.5 11 25 14.5 23.5 11 15 18.5 15Z" fill="#050203" stroke="${a}" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 6c3 3 1 6 4 8" fill="none" stroke="${a}" stroke-width="1.4" stroke-linecap="round"/>`
     }[shape];
-    const pointer = `<g transform="translate(1 1)">${arrow}</g><circle cx="21" cy="21" r="4" fill="${a}" stroke="#0b0b0d" stroke-width="1.5"/>`;
+    // the hand (links and buttons) and the text cursor (typing) follow the same shape and colours
+    const line = shape === 'w' ? b : a, acc = shape === 'w' ? a : b, sw = shape === 'k' ? 1.6 : 1.5, cap = shape === 's' ? 'round' : 'butt';
+    const hand = `<path d="M9 2.5c1.1 0 2 .9 2 2V11l.6-.1c1-.1 1.9.5 2.1 1.4l.1.4.6-.2c1-.3 2 .2 2.4 1.1l.1.3.6-.1c1.1-.1 2.1.7 2.2 1.8V20c0 3.3-2.7 6-6 6h-2.4c-1.8 0-3.4-.9-4.4-2.3L3 18.2c-.6-.9-.4-2.1.5-2.7.8-.5 1.9-.4 2.5.4L7 17.3V4.5c0-1.1.9-2 2-2z" fill="${uro ? '#050203' : '#0b0b0d'}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`
+      + (shape === 's' ? `<circle cx="9" cy="6.6" r="1.6" fill="${acc}"/>` : `<path d="M9 5v5" stroke="${acc}" stroke-width="2" stroke-linecap="${cap}"/>`)
+      + (uro ? `<path d="M12.5 15c1.5 1.5.5 3.5 2 5" fill="none" stroke="${a}" stroke-width="1.3" stroke-linecap="round"/>` : '');
+    const beam = `<path d="M4.5 2.5h2.5c.6 0 1 .4 1 1v17c0 .6-.4 1-1 1H4.5M11.5 2.5H9c-.6 0-1 .4-1 1v17c0 .6.4 1 1 1h2.5" fill="none" stroke="#0b0b0d" stroke-width="4" stroke-linecap="round"/>`
+      + `<path d="M4.5 2.5h2.5c.6 0 1 .4 1 1v17c0 .6-.4 1-1 1H4.5M11.5 2.5H9c-.6 0-1 .4-1 1v17c0 .6.4 1 1 1h2.5" fill="none" stroke="${line}" stroke-width="1.6" stroke-linecap="${cap === 'round' ? 'round' : 'square'}"/>`
+      + `<path d="M8 9v6" stroke="${acc}" stroke-width="1.6"/>`;
     const r = document.documentElement.style;
     r.setProperty('--cur', svg(arrow, 26, 28) + ' 2 2, auto');
-    r.setProperty('--cur-pt', svg(pointer, 28, 28) + ' 3 3, pointer');
+    r.setProperty('--cur-pt', svg(hand, 22, 28) + ' 9 3, pointer');
+    r.setProperty('--cur-txt', svg(beam, 16, 24) + ' 8 12, text');
   }
 
   /* ---------- Randomizer: random builds, with any slot chosen by you ----------

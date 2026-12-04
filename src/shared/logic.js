@@ -19,7 +19,8 @@
         duo: { name: '', c: 'k1' }, squad: { names: '' },
         name: '', nameAsked: false,
         notify: { video: true, live: true, shrine: true, update: true }, collapsed: {},
-        custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' }
+        custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' },
+        skSort: 'cur', hideSug: {}
       },
       adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}, imported: {}
     };
@@ -52,6 +53,7 @@
     o.settings.asked = !!o.settings.asked;
     const md = obj(st.mode);
     o.settings.mode = { k: md.k === 'duo' ? 'duo' : 'solo', s: md.s === 'squad' ? 'squad' : 'solo' };
+    if (o.settings.mode.k === 'duo' && !DUO_KILLERS.includes(o.settings.last.k)) o.settings.mode.k = 'solo'; // a killer that isn't in 2v8 can't be on the 2v8 tab
     o.settings.duoWin = Math.max(1, Math.min(8, Math.round(+o.settings.duoWin) || 6));
     o.settings.squadWin = Math.max(1, Math.min(4, Math.round(+o.settings.squadWin) || 3)); // like a 3K / 4K: 3 or 4 of the squad out is a win
     if (!st.rulesV) { o.settings.squadWin = 3; } o.settings.rulesV = 1; // 0.9 saved "all 4" by default; 0.10 makes 3+ the rule once
@@ -68,6 +70,8 @@
     o.settings.custom = { on: !!cu.on, a: hex(cu.a, '#d71a2e'), b: hex(cu.b, '#c9a24a'), bg: cu.bg === 's' ? 's' : 'k', font: cu.font === 'dbd' ? 'dbd' : 'tw', cursor: ['k', 's'].includes(cu.cursor) ? cu.cursor : 'w' };
     o.settings.collapsed = {}; for (const [k, v] of Object.entries(obj(st.collapsed))) if (/^[a-z]{2,12}$/.test(k) && v === true) o.settings.collapsed[k] = true;
     if (!['auto', 'solo', 'duo', 'squad'].includes(o.settings.ov.mode)) o.settings.ov.mode = 'auto';
+    o.settings.skSort = ['cur', 'best', 'trials', 'name'].includes(st.skSort) ? st.skSort : 'cur'; // Streaks tab sort
+    o.settings.hideSug = {}; for (const [k, v] of Object.entries(obj(st.hideSug))) if (SUG_KEYS.includes(k) && v === true) o.settings.hideSug[k] = true; // hidden "For you" tips
     o.steamInfo = s.steamInfo && typeof s.steamInfo === 'object' ? s.steamInfo : null;
     // streaks people bring in from before Uro: per character, their record and the streak they're on (counted on from t)
     o.imported = {};
@@ -209,7 +213,8 @@
   function uroboros(data, role) {
     const st = data.state, ms = data.matches, last = ms[ms.length - 1];
     const r = role || (last ? last.r : 'k');
-    const on = r === 'k' && st.settings.last.k === WESKER;
+    // Uroboros mode comes with The Mastermind, unless the player put a custom theme on: then their theme stays
+    const on = r === 'k' && st.settings.last.k === WESKER && !(st.settings.custom && st.settings.custom.on);
     const streak = charStreak(data, WESKER).cur;
     return { on, streak, level: on ? Math.min(1, .3 + streak * .14) : 0 };
   }
@@ -249,38 +254,42 @@
     return `<div class="ov ${v.mode}${pal.wesker ? '' : ' themed'}${fdbd}"${style}><span class="og${v.mode === 'duo' ? ' duo' : ''}">${behind}${v.mode === 'duo' ? '' : pic(v.c)}<svg viewBox="0 0 220 220" aria-hidden="true">${gaugeSVG(v.s.cur, uid || 'ov', { prev: prev && !prev.uro && prev.r === v.r && prev.mode === v.mode ? prev.n : undefined, pal, see: !!opts.portrait && v.mode !== 'duo' })}</svg></span><div><div class="t">${title}</div>${who}${l2 ? `<div class="l2">${l2}</div>` : ''}</div></div>`;
   }
 
-  /* "For you": suggestions tailored to the player's main role. Each item: { text, sub, go, char?, adept? }.
-     feeds = the app's cached codes/queues (optional). */
-  function suggest(data, feeds, now) {
+  /* "For you": suggestions tailored to the player's main role. Each item: { key, text, sub, go, char?, adept? }.
+     key says which kind of tip it is; the player can hide kinds they don't want (settings.hideSug).
+     feeds = the app's cached codes/queues (optional). opts.all = include hidden ones too. */
+  function suggest(data, feeds, now, opts) {
     const st = data.state, m = st.settings.main, r = m.role; if (!r) return [];
     now = now || Date.now();
     const out = [], ms = stream(data.matches, r, 'solo'), role = R.ROLE[r].toLowerCase();
     const main = m.id && R.CH[m.id] ? m.id : null;
     if (main) {
       const cur = charStreak(data, main).cur, goal = (Math.floor(cur / 5) + 1) * 5;
-      if (!st.adepts[main]) out.push({ text: `Adept ${R.cname(main)}`, sub: r === 'k' ? 'Get a 4K with Adept on, using only their own perks.' : 'Escape with Adept on, using only their own perks.', go: 'log', char: main, adept: true });
-      out.push({ text: `${goal} in a row as ${R.cname(main)}`, sub: cur ? `You're on ${cur}. ${goal - cur} to go.` : (r === 'k' ? 'Start a streak with your main.' : 'Start an escape streak with your main.'), go: 'log', char: main });
+      if (!st.adepts[main]) out.push({ key: 'adept', text: `Adept ${R.cname(main)}`, sub: r === 'k' ? 'Get a 4K with Adept on, using only their own perks.' : 'Escape with Adept on, using only their own perks.', go: 'log', char: main, adept: true });
+      out.push({ key: 'goal', text: `${goal} in a row as ${R.cname(main)}`, sub: cur ? `You're on ${cur}. ${goal - cur} to go.` : (r === 'k' ? 'Start a streak with your main.' : 'Start an escape streak with your main.'), go: 'log', char: main });
     }
     const left = R.ids(r).filter(id => !st.adepts[id] && id !== main);
     if (left.length) {
       // pick the unearned adept you've played most, so it's a realistic next target
       const plays = id => ms.filter(x => x.c === id).length;
       const next = left.slice().sort((a, b) => plays(b) - plays(a) || R.ids(r).indexOf(a) - R.ids(r).indexOf(b))[0];
-      out.push({ text: `Next ${role} adept: ${R.cname(next)}`, sub: `${R.ids(r).length - left.length - (main && !st.adepts[main] ? 1 : 0)} of ${R.ids(r).length} ${role} adepts done.`, go: 'adepts' });
+      out.push({ key: 'next', text: `Next ${role} adept: ${R.cname(next)}`, sub: `${R.ids(r).length - left.length - (main && !st.adepts[main] ? 1 : 0)} of ${R.ids(r).length} ${role} adepts done.`, go: 'adepts' });
     }
     const q = feeds && feeds.queues && feeds.queues.data, me = q && q.rows.find(x => x.id === st.settings.region);
     if (me && me.online) {
       const sec = r === 'k' ? me.killer : me.survivor, bonus = r === 'k' ? me.bonus.killer : me.bonus.survivor;
       const t = sec == null ? '?' : sec < 60 ? sec + 's' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-      out.push({ text: bonus ? `+${bonus}% bloodpoints for ${role}s right now` : `${R.ROLE[r]} queue: ${t}`, sub: `${me.name}${bonus ? ' · queue ' + t : ''}`, go: 'queues' });
+      out.push({ key: 'queue', text: bonus ? `+${bonus}% bloodpoints for ${role}s right now` : `${R.ROLE[r]} queue: ${t}`, sub: `${me.name}${bonus ? ' · queue ' + t : ''}`, go: 'queues' });
     }
     const codes = feeds && feeds.codes && feeds.codes.list ? feeds.codes.list.filter(c => !st.redeemed[c.code]) : [];
-    if (codes.length) out.push({ text: `${codes.length} code${codes.length > 1 ? 's' : ''} to redeem`, sub: codes[0].reward || codes[0].code, go: 'codes' });
+    if (codes.length) out.push({ key: 'codes', text: `${codes.length} code${codes.length > 1 ? 's' : ''} to redeem`, sub: codes[0].reward || codes[0].code, go: 'codes' });
     const today = ms.filter(x => sameDay(x.t, now)), tw = today.filter(x => win(x, st)).length;
-    if (today.length) out.push({ text: `Today ${tw}–${today.length - tw} as ${role}`, sub: tw >= today.length - tw ? 'Keep it going.' : 'One more to turn it around.', go: 'log' });
-    return out.slice(0, 5);
+    if (today.length) out.push({ key: 'today', text: `Today ${tw}–${today.length - tw} as ${role}`, sub: tw >= today.length - tw ? 'Keep it going.' : 'One more to turn it around.', go: 'log' });
+    const hide = st.settings.hideSug || {};
+    return (opts && opts.all ? out : out.filter(x => !hide[x.key])).slice(0, 6);
   }
+  const SUG_KEYS = ['adept', 'goal', 'next', 'queue', 'codes', 'today'];
+  const SUG_NAMES = { adept: 'Adept your main', goal: 'Streak goal', next: 'Next adept', queue: 'Queue time', codes: 'Codes to redeem', today: 'Today\'s score' };
 
-  const L = { esc, suggest, stream, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, gaugeSVG, overlayModel, overlayHTML };
+  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, stream, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, gaugeSVG, overlayModel, overlayHTML };
   if (typeof module === 'object' && module.exports) module.exports = L; else root.UroLogic = L;
 })(typeof self !== 'undefined' ? self : this);

@@ -49,6 +49,20 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.strictEqual(L.progress(ch, d).n, 2);
     L.applyAdd(d, { c: 'k3', k: 0 }, 3); assert.strictEqual(L.progress(ch, d).n, 0);
   });
+  await t('2v8 never holds a killer that is not in 2v8', () => {
+    assert.strictEqual(L.normState({ settings: { mode: { k: 'duo' }, last: { k: 'k44' } } }).settings.mode.k, 'solo');
+    const ok = L.normState({ settings: { mode: { k: 'duo' }, last: { k: 'k3' } } }).settings; assert.strictEqual(ok.mode.k, 'duo'); assert.strictEqual(ok.last.k, 'k3');
+  });
+  await t('saved choices survive a restart or update: Streaks sort and hidden tips', () => {
+    const s = L.normState({ settings: { skSort: 'best', hideSug: { goal: true, next: true, bogus: true, today: 'yes' } } });
+    assert.strictEqual(s.settings.skSort, 'best');
+    assert.deepStrictEqual(s.settings.hideSug, { goal: true, next: true });
+    assert.strictEqual(L.normState(JSON.parse(JSON.stringify(s))).settings.skSort, 'best');
+    assert.strictEqual(L.normState({ settings: { skSort: 'x' } }).settings.skSort, 'cur');
+    const d = { matches: [], state: L.normState({ settings: { main: { role: 'k', id: 'k3' }, hideSug: { adept: true } } }) };
+    assert.ok(!L.suggest(d).some(x => x.key === 'adept'));
+    assert.ok(L.suggest(d, null, null, { all: true }).some(x => x.key === 'adept'));
+  });
   await t('normState drops junk', () => {
     const s = L.normState({ adepts: { k1: true, bogus: true, k2: 'yes' }, challenges: [{ id: 'x', type: 'evil', role: 'k' }], active: 'nope', settings: { killerWin: 9, last: { k: 's3' } } });
     assert.deepStrictEqual(s.adepts, { k1: true }); assert.strictEqual(s.challenges.length, 0); assert.strictEqual(s.active, null);
@@ -68,6 +82,7 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.ok(!L.uroboros(d, 's').on);
     d.state.settings.last.k = 'k3'; assert.ok(!L.uroboros(d, 'k').on);
     d.state.settings.adeptMode = true; assert.ok(!L.uroboros(d, 'k').on, 'adept alone does not trigger it');
+    d.state.settings.last.k = 'k28'; d.state.settings.custom.on = true; assert.ok(!L.uroboros(d, 'k').on, 'a custom theme wins over Uroboros'); d.state.settings.custom.on = false; d.state.settings.last.k = 'k3';
     d.state.settings.last.k = 'k28'; d.state.settings.adeptMode = false; assert.ok(L.overlayHTML(d).includes('ov uro'));
   });
 
@@ -157,6 +172,20 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.ok(!feeds.isStale({ t: now - 59 * 60 * 1000 }, now));
     assert.ok(feeds.isStale({ t: now - 60 * 60 * 1000 }, now));
     assert.ok(!feeds.isStale({ t: now - 1000, error: 'offline' }, now), 'a fresh cache survives a failed fetch');
+  });
+
+  await t('queue times: stale after 2 minutes; regions, bonuses and events fetched once an hour', async () => {
+    const now = 1e12;
+    assert.ok(!feeds.isStale({ t: now - 100 * 1000 }, now, feeds.QUEUE_MS));
+    assert.ok(feeds.isStale({ t: now - 2 * 60 * 1000 }, now, feeds.QUEUE_MS));
+    const hits = [];
+    feeds.setFetch(async u => { hits.push(new URL(u).pathname); return { ok: true, status: 200, json: async () => ({ queues: { live: {} }, regions: {} }), text: async () => '' }; });
+    await feeds.fetchQueues(now); await feeds.fetchQueues(now + 2 * 60 * 1000);
+    assert.strictEqual(hits.filter(h => h === '/queues').length, 2);
+    assert.strictEqual(hits.filter(h => h === '/regions').length, 1);
+    await feeds.fetchQueues(now + 61 * 60 * 1000);
+    assert.strictEqual(hits.filter(h => h === '/regions').length, 2);
+    feeds.setFetch((u, o) => globalThis.fetch(u, o));
   });
 
   console.log('portraits');
