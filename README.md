@@ -96,7 +96,7 @@ Keep `uro.key` safe and private (a password manager is good). If you lose it, in
 ## Keeping the website up to date by itself
 
 - **Download links:** the site asks GitHub for the newest release on every visit and points all buttons and version labels at it, once its files are all built. `site/js/release.js` is only a fallback.
-- **The site itself:** connect Cloudflare Pages to the GitHub repo instead of uploading by hand: Workers & Pages › Create › Pages › **Connect to Git** › `nihad-az/uro`, build command `npm install && npm run site`, build output directory `site`. Every push to `main` then redeploys the site within a minute, with the live demo copied fresh from the app. A project made by uploading files can't be switched to Git, so delete the old one first if you want to keep its `.pages.dev` name.
+- **The site itself:** the `urowesk` Worker on Cloudflare is connected to this repo (Workers & Pages › urowesk › Settings › Builds): no build command, deploy command `npx wrangler deploy`, settings in `wrangler.jsonc`. `.github/workflows/site.yml` rebuilds `site/` after a change to the app or website code, and Cloudflare puts every push to `main` live.
 
 ## Download and player counts on the site
 
