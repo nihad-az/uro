@@ -106,6 +106,25 @@
       </div>
       <div class="card"><ul class="recent" id="recent"></ul></div>
     </div>
+    <aside class="stack spotcol" id="spotCol" hidden>
+      <section class="card spot" id="spot" aria-label="Spotify">
+        <div class="spothead"><h3>Spotify</h3><span class="spotlive" id="spotLive" hidden><i></i>Playing</span></div>
+        <div class="spotbody" id="spotOn">
+          <div class="spotart" id="spotArt"><img id="spotImg" alt="" hidden><svg class="spotnoart" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+          <div class="spotmeta"><b id="spotTitle"></b><span id="spotArtist"></span></div>
+          <div class="spotbar" id="spotBar" role="slider" aria-label="Song position" aria-valuemin="0" tabindex="0"><i id="spotFill"></i></div>
+          <div class="spottimes"><span id="spotPos">0:00</span><span id="spotLen">0:00</span></div>
+          <div class="spotctl">
+            <button type="button" class="spotbtn sm" id="spotShuffle" title="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.4 2.8l2.2 3.4C14.3 15 15.5 16 17.5 16H21M3 16h3.5c1.4 0 2.4-.5 3.3-1.5M14.2 8.5C15 7.5 16 7 17.5 7H21M18 4l3 3-3 3M18 13l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" class="spotbtn" id="spotPrev" title="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5 9 12l10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+            <button type="button" class="spotbtn play" id="spotPlay" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z" fill="currentColor"/><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg></button>
+            <button type="button" class="spotbtn" id="spotNext" title="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+            <button type="button" class="spotbtn sm" id="spotRepeat" title="Repeat" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><em id="spotOne" hidden>1</em></button>
+          </div>
+        </div>
+        <div class="spotempty" id="spotOff" hidden><p id="spotMsg"></p><button type="button" class="btn small" id="spotOpen"></button></div>
+      </section>
+    </aside>
   </section>
 
   <section id="v-theme" class="stack" hidden>
@@ -221,6 +240,11 @@
       <label class="check"><input type="checkbox" id="trayOn"> Closing the window keeps Uro running in the tray</label>
       <p class="hint">In the tray your hotkeys, alerts and the OBS overlay keep working. Right-click the tray icon to quit Uro.</p>
     </div>
+    <div class="card stack" id="spotCard" hidden>
+      <h3>Spotify</h3>
+      <label class="check"><input type="checkbox" id="spotSet"> Show Spotify on the Log page</label>
+      <p class="hint" id="spotHint">See what's playing and control it from Uro. It talks to the Spotify app on this computer through your system's media controls: no Spotify login, nothing sent anywhere. Shows when the window is wide, like full screen.</p>
+    </div>
     <div class="card stack" id="usageCard">
       <h3>Player count</h3>
       <label class="check"><input type="checkbox" id="usageOn"> Count me in Uro's player count</label>
@@ -290,6 +314,12 @@
       <button type="button" data-w="s"><svg><use href="#i-case"/></svg><b>Survivor</b><span>Survivor theme, survivor goals</span></button>
     </div>
     <button type="button" class="btn ghost" data-w="">Keep the default look</button>
+  </div>
+  <div class="wbox" id="wSpot" hidden>
+    <h2>Show Spotify in Uro?</h2>
+    <p class="wsub">See what's playing in your Spotify app and skip, pause or shuffle without leaving Uro. It sits on the right of the Log page when the window is wide. No Spotify login, nothing sent anywhere.</p>
+    <div class="row wspotrow"><button type="button" class="btn red" id="wSpotYes">Yes, show it</button><button type="button" class="btn ghost" id="wSpotNo">No thanks</button></div>
+    <p class="hint">You can change this any time in Settings.</p>
   </div>
 </div>
 

@@ -8,6 +8,7 @@ Dead by Daylight streak, adept and challenge tracker by **UroWesk**, for Windows
 - **OBS overlay:** a live streak card at `http://127.0.0.1:47821/overlay`.
 - **Codes:** every active DBD code, from [DBD Coupons](https://www.dbdcoupons.com/), shown as Wesker-style supply cases: click one to search it and the spray inside carries the code (purple antidote = new code). Copy, mark as used, and get a notification when a new one drops.
 - **Queue times:** live killer and survivor queue times and bloodpoint bonuses for every region, plus upcoming events, from [Dead by Queue](https://www.deadbyqueue.com/).
+- **Spotify panel (optional):** what the Spotify desktop app is playing, with play/pause, skip, shuffle, repeat and seeking, on the right of the Log page when the window is wide. Uro reads it from the computer's own media controls (Windows' media transport controls; MPRIS over D-Bus with `gdbus` on Linux): no Spotify login, no web API, nothing sent anywhere. Uro asks once whether to show it (only if Spotify is installed); Settings › Spotify turns it on or off. On Linux the cover picture is loaded from Spotify's own image link, and some Spotify builds ignore shuffle/repeat changes from outside.
 
 Uro never reads game memory, never changes game files and never talks to Behaviour's servers. It reads your public Steam achievements. It isn't affiliated with or endorsed by Behaviour Interactive.
 

@@ -38,7 +38,8 @@
       hasKey: !!store.data.secret.steamKey, overlay: info.overlayUrl || null, hotkeyErrors, dataFile: store.file,
       social: store.data.social ? { video: store.data.social.video, live: store.data.social.live } : null,
       backup: store.data.backup, backupDir, shrine: store.data.shrine, shrineErr, dbdSource: M.dbd.SOURCE, version: info.version,
-      update: updateState, usageOn: !!CFG.statsApi, os: info.os, startup
+      update: updateState, usageOn: !!CFG.statsApi, os: info.os, startup,
+      spotify: host.mediaWatch ? { installed: !!info.spotify } : null // null: no Spotify panel here (the website demo)
     });
     let pushTimer = null;
     function broadcast(meta) {
@@ -258,7 +259,12 @@
         catch (e) { broadcast({ toast: 'Couldn\'t change that: ' + (e.message || e) }); return { ok: false }; }
       },
       quit: async () => { await store.flush(); await host.quit(); },
-      onData: cb => { listeners.push(cb); }
+      onData: cb => { listeners.push(cb); },
+      // Spotify panel: the window says when it's on screen; Spotify's state comes back through onMedia
+      mediaWatch: on => host.mediaWatch ? host.mediaWatch(on).catch(() => {}) : Promise.resolve(),
+      mediaCmd: (action, value) => host.mediaCmd ? host.mediaCmd(action, value).catch(e => ({ ok: false, error: String(e.message || e) })) : Promise.resolve(),
+      mediaOpen: () => host.mediaOpen ? host.mediaOpen().then(() => ({ ok: true }), e => ({ ok: false, error: String(e.message || e) })) : Promise.resolve({ ok: false }),
+      onMedia: cb => { if (host.onMedia) host.onMedia(cb); }
     };
 
     /* ---- start up (same order as before) ---- */
@@ -282,10 +288,11 @@
 
   /* window.uro is needed the moment app.js loads, before the data file is read: each call waits for start(). */
   function lazyApi(ready) {
-    const names = ['get', 'addMatch', 'deleteMatch', 'undo', 'setState', 'setSteamKey', 'steamSync', 'copyText', 'openExternal', 'showDataFile', 'importData', 'wipe', 'refreshFeeds', 'portrait', 'installUpdate', 'deleteLogs', 'backupNow', 'openBackups', 'restoreBackup', 'randomBuild', 'gameData', 'icons', 'refreshShrine', 'setStartup', 'quit'];
+    const names = ['get', 'addMatch', 'deleteMatch', 'undo', 'setState', 'setSteamKey', 'steamSync', 'copyText', 'openExternal', 'showDataFile', 'importData', 'wipe', 'refreshFeeds', 'portrait', 'installUpdate', 'deleteLogs', 'backupNow', 'openBackups', 'restoreBackup', 'randomBuild', 'gameData', 'icons', 'refreshShrine', 'setStartup', 'quit', 'mediaWatch', 'mediaCmd', 'mediaOpen'];
     const api = {};
     for (const n of names) api[n] = (...a) => ready.then(x => x[n](...a));
     api.onData = cb => { ready.then(x => x.onData(cb)); };
+    api.onMedia = cb => { ready.then(x => x.onMedia(cb)); };
     return api;
   }
 

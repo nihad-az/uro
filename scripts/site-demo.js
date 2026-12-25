@@ -1,5 +1,5 @@
 /* Live demo for urowesk.com: runs the real Uro window in the browser with sample data.
-   ?s=log|streaks|squads|duo|custom|codes|queues|adepts|overlay|uro|survivor picks the scene, &still freezes the background. */
+   ?s=log|streaks|squads|duo|custom|codes|queues|adepts|overlay|uro|survivor|spotify picks the scene, &still freezes the background. */
 (function () {
   const q = new URLSearchParams(location.search), scene = q.get('s') || 'log';
   if (q.has('still')) window.__uroStill = true;
@@ -28,14 +28,20 @@
       mode: { k: scene === 'duo' ? 'duo' : 'solo', s: scene === 'squads' ? 'squad' : 'solo' },
       duo: { name: 'Wesk', c: 'k3' }, squad: { names: 'Wesk, Ada, Chris' },
       custom: scene === 'custom' ? { on: true, a: '#2fb6a8', b: '#e8c35a', bg: 'k', font: 'tw', cursor: 'w' } : undefined,
+      spotify: scene === 'spotify', spotifyAsked: true,
       collapsed: { foryou: true } },
     // streaks brought in from before Uro (the Streaks tab)
     imported: { k20: { cur: 14, best: 31, t: 0 }, k3: { cur: 2, best: 18, t: 0 }, k12: { cur: 0, best: 9, t: 0 } },
     adepts, steamInfo: { unlocked: 15, total: 100, t: now - 40 * 60 * 1000 }, redeemed: { 'SAMPLE-SPIKE': true }
   };
   window.__uroPreviewSeed = { matches: M, state };
+  // the Spotify panel with a made-up song (the real app reads the Spotify app on the computer)
+  if (scene === 'spotify') {
+    const art = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a0a12"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="30" fill="none" stroke="#d71a2e" stroke-width="3"/><circle cx="50" cy="50" r="6" fill="#c9a24a"/></svg>');
+    window.__uroPreviewSpotify = { state: 'on', title: 'Seven Minutes', artist: 'The Fog Choir', album: 'Entity', playing: true, pos: 74000, len: 221000, posAt: now, shuffle: false, repeat: 'none', canSeek: true, art };
+  }
 
-  const view = { log: 'log', uro: 'log', survivor: 'log', duo: 'log', custom: 'log', streaks: 'streaks', squads: 'streaks', codes: 'codes', queues: 'queues', adepts: 'adepts', overlay: 'overlay-setup' }[scene] || 'log';
+  const view = { log: 'log', spotify: 'log', uro: 'log', survivor: 'log', duo: 'log', custom: 'log', streaks: 'streaks', squads: 'streaks', codes: 'codes', queues: 'queues', adepts: 'adepts', overlay: 'overlay-setup' }[scene] || 'log';
   history.replaceState(null, '', location.pathname + location.search + '#' + view);
   if (scene === 'squads') addEventListener('load', () => setTimeout(() => { const b = document.querySelector('#skRole [data-r=q]'); if (b) b.click(); }, 400));
   if (scene === 'codes') addEventListener('load', () => setTimeout(() => { const b = document.querySelector('#codeList .lidbtn'); if (b) b.click(); }, 500));

@@ -2,16 +2,20 @@
 //! WebKitGTK on Linux). The window (src/renderer) and Uro's core (src/core) are the same web code as
 //! before; this file gives them the computer:
 //!   files (Uro's folders only), web requests, cached pictures, notifications, global hotkeys,
-//!   the OBS overlay server, the tray, start with the computer, and signed updates.
+//!   the OBS overlay server, the tray, start with the computer, signed updates, and the Spotify panel.
 //! The parts that need nothing but the standard library live in uro-sys (tested with `cargo test`).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[cfg(windows)]
+mod media_win;
 
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::sync::Mutex;
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -25,7 +29,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
-use uro_sys::{autostart, b64 as base64, files, img, install, overlay};
+use uro_sys::{autostart, b64 as base64, files, img, install, media, overlay};
 
 const UA: &str = "Uro (DBD tracker by UroWesk; +https://urowesk.com)";
 
@@ -95,7 +99,120 @@ async fn app_info(app: AppHandle, st: State<'_, Uro>) -> Result<Value, String> {
         "installKind": install::kind(),
         "startup": startup,
         "inTray": st.in_tray,
+        "spotify": blocking(|| Ok(media::installed())).await?,
     }))
+}
+
+/* ---------------- the Spotify panel (see uro-sys/src/media.rs and media_win.rs) ----------------
+One background thread looks at Spotify every second while the panel is on screen (the window tells
+it when), and sends "uro-media" to the window when something changed. Buttons go to the same thread. */
+
+enum MediaMsg {
+    Watch(bool),
+    Cmd(String, String),
+}
+static MEDIA: OnceLock<Mutex<Sender<MediaMsg>>> = OnceLock::new();
+
+fn media_json(n: &media::Now) -> Value {
+    json!({
+        "state": n.state, "title": n.title, "artist": n.artist, "album": n.album, "playing": n.playing,
+        "pos": n.pos, "len": n.len, "posAt": n.pos_at, "shuffle": n.shuffle, "repeat": n.repeat,
+        "canSeek": n.can_seek, "art": n.art,
+    })
+}
+
+/// Linux's reader has no state; Windows keeps its media manager and the current cover.
+#[cfg(windows)]
+use media_win::Media as Player;
+#[cfg(not(windows))]
+struct Player;
+#[cfg(not(windows))]
+impl Player {
+    fn new() -> Player {
+        Player
+    }
+    fn snapshot(&mut self) -> media::Now {
+        media::linux::snapshot()
+    }
+    fn command(&mut self, action: &str, value: &str) -> Result<(), String> {
+        let tid = if action == "seek" { media::linux::track_id() } else { String::new() };
+        media::linux::command(action, value, &tid)
+    }
+}
+
+fn media_thread(app: AppHandle) -> Sender<MediaMsg> {
+    let (tx, rx) = channel::<MediaMsg>();
+    std::thread::spawn(move || {
+        let mut player = Player::new();
+        let mut watching = false;
+        let mut last: Option<media::Now> = None;
+        let look = |player: &mut Player, last: &mut Option<media::Now>, force: bool| {
+            let n = player.snapshot();
+            if force || last.as_ref() != Some(&n) {
+                let _ = app.emit("uro-media", media_json(&n));
+                *last = Some(n);
+            }
+        };
+        loop {
+            let wait = if watching { Duration::from_millis(1000) } else { Duration::from_secs(3600) };
+            match rx.recv_timeout(wait) {
+                Ok(MediaMsg::Watch(on)) => {
+                    watching = on;
+                    if on {
+                        look(&mut player, &mut last, true);
+                    }
+                }
+                Ok(MediaMsg::Cmd(action, value)) => {
+                    if let Err(e) = player.command(&action, &value) {
+                        let _ = app.emit("uro-media-error", e);
+                    }
+                    std::thread::sleep(Duration::from_millis(250)); // let Spotify catch up, then show it
+                    look(&mut player, &mut last, false);
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if watching {
+                        look(&mut player, &mut last, false);
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    });
+    tx
+}
+
+fn media_send(app: &AppHandle, msg: MediaMsg) -> Result<(), String> {
+    let tx = MEDIA.get_or_init(|| Mutex::new(media_thread(app.clone())));
+    lock(tx).send(msg).map_err(s)
+}
+
+/// The window says whether the Spotify panel is on screen (looked at every second only then).
+#[tauri::command]
+async fn media_watch(app: AppHandle, on: bool) -> Result<(), String> {
+    media_send(&app, MediaMsg::Watch(on))
+}
+
+/// A Spotify button: toggle, next, prev, shuffle (value "true"/"false"), repeat ("none"/"list"/"track"), seek (ms).
+#[tauri::command]
+async fn media_cmd(app: AppHandle, action: String, value: Option<String>) -> Result<(), String> {
+    if !["toggle", "next", "prev", "shuffle", "repeat", "seek"].contains(&action.as_str()) {
+        return Err("unknown action".into());
+    }
+    media_send(&app, MediaMsg::Cmd(action, value.unwrap_or_default()))
+}
+
+/// "Open Spotify": starts (or brings up) the Spotify app.
+#[tauri::command]
+async fn media_open(app: AppHandle) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        app.opener().open_url("spotify:", None::<&str>).map_err(s)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        blocking(media::linux::open).await
+    }
 }
 
 /* ---------------- files (Uro's folders only, see uro-sys/src/files.rs) ---------------- */
@@ -552,7 +669,10 @@ fn main() {
             quit_now,
             update_check,
             update_download,
-            update_install
+            update_install,
+            media_watch,
+            media_cmd,
+            media_open
         ])
         .run(tauri::generate_context!())
         .expect("error while running Uro");

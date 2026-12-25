@@ -53,6 +53,11 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.strictEqual(L.normState({ settings: { mode: { k: 'duo' }, last: { k: 'k44' } } }).settings.mode.k, 'solo');
     const ok = L.normState({ settings: { mode: { k: 'duo' }, last: { k: 'k3' } } }).settings; assert.strictEqual(ok.mode.k, 'duo'); assert.strictEqual(ok.last.k, 'k3');
   });
+  await t('Spotify panel: off until the player says yes, and the answer is kept', () => {
+    const d = L.normState({}).settings; assert.strictEqual(d.spotify, false); assert.strictEqual(d.spotifyAsked, false);
+    const s = L.normState({ settings: { spotify: true, spotifyAsked: true } }).settings; assert.strictEqual(s.spotify, true); assert.strictEqual(s.spotifyAsked, true);
+    assert.strictEqual(L.normState({ settings: { spotify: 'yes' } }).settings.spotify, false);
+  });
   await t('saved choices survive a restart or update: Streaks sort and hidden tips', () => {
     const s = L.normState({ settings: { skSort: 'best', hideSug: { goal: true, next: true, bogus: true, today: 'yes' } } });
     assert.strictEqual(s.settings.skSort, 'best');

@@ -536,3 +536,46 @@ button.sk:hover{border-color:var(--red2);background:color-mix(in srgb,var(--red)
 #skRole{grid-template-columns:repeat(3,auto)}#skRole button{padding:0 16px}
 
 .kpduo .pk:not(.has){display:none}
+
+/* ---------- Spotify panel: a third column on the Log page when the window is wide ---------- */
+.spotcol{display:none}
+@media (min-width:1400px){
+  body.spot-on[data-view=log] main{max-width:1640px}
+  body.spot-on #v-log{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(260px,.78fr)}
+  body.spot-on #spotCol{display:flex}
+}
+.spot{display:grid;gap:14px}
+.spothead{display:flex;align-items:center;gap:10px}
+.spothead h3{margin:0}
+.spotlive{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.spotlive i{width:7px;height:7px;border-radius:50%;background:var(--red2);box-shadow:0 0 8px var(--red2);animation:spotPulse 1.6s ease-in-out infinite}
+@keyframes spotPulse{50%{opacity:.35}}
+.spotbody{display:grid;gap:12px}
+.spotart{position:relative;aspect-ratio:1;border:1px solid var(--line);background:#08090a;display:grid;place-items:center;overflow:hidden}
+.spotart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.spotnoart{width:34%;height:34%;color:#ffffff22}
+.spotmeta{display:grid;gap:3px;min-width:0}
+.spotmeta b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spotmeta span{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spotbar{position:relative;height:6px;background:#ffffff14;cursor:var(--cur-pt,pointer)}
+.spotbar.fixed{cursor:inherit}
+.spotbar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,var(--red),var(--red2))}
+.spotbar:not(.fixed):hover{height:8px;margin:-1px 0}
+.spottimes{display:flex;justify-content:space-between;margin-top:-6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.spotctl{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.spotbtn{position:relative;display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid transparent;background:none;color:var(--ink);cursor:var(--cur-pt,pointer);transition:color .15s,border-color .15s,background .15s}
+.spotbtn svg{width:20px;height:20px}
+.spotbtn.sm{width:36px;height:36px;color:var(--mute)}.spotbtn.sm svg{width:18px;height:18px}
+.spotbtn:hover{border-color:var(--line);color:var(--ink)}
+.spotbtn[aria-pressed=true]{color:var(--red2)}
+.spotbtn[aria-pressed=true]::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--red2)}
+.spotbtn[hidden]{display:grid;visibility:hidden}
+.spotbtn em{position:absolute;top:3px;right:3px;font-size:10px;font-weight:700;font-style:normal;line-height:1;color:var(--red2)}
+.spotbtn.play{width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,var(--red2),var(--red));color:#fff;box-shadow:0 6px 18px color-mix(in srgb,var(--red) 40%,transparent)}
+.spotbtn.play:hover{border-color:transparent;filter:brightness(1.12)}
+.spotbtn.play svg{width:24px;height:24px}
+.spotbtn.play .i-pause{display:none}.spot.playing .spotbtn.play .i-pause{display:inline}.spot.playing .spotbtn.play .i-play{display:none}
+.spotempty{display:grid;gap:12px;justify-items:start;padding:6px 0 2px}
+.spotempty p{margin:0;color:var(--mute);font-size:15px}
+.wsub{margin:0;text-align:center;color:var(--mute);font-size:15px;line-height:1.5}
+.wspotrow{justify-content:center;gap:10px}

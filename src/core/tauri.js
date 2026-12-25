@@ -47,6 +47,11 @@
       try { await call('update_download'); } finally { un(); }
     },
     updateInstall: () => call('update_install'),
+    // the Spotify panel: read from the Spotify app through the computer's own media controls (nothing online)
+    mediaWatch: on => call('media_watch', { on: !!on }),
+    mediaCmd: (action, value) => call('media_cmd', { action, value: value == null ? null : String(value) }),
+    mediaOpen: () => call('media_open'),
+    onMedia: cb => { T.event.listen('uro-media', e => cb(e.payload)); T.event.listen('uro-media-error', e => cb(null, String(e.payload))); },
     quit: () => call('quit_now'),
     // the tray's Quit (and the OS shutting down) asks the window to save first
     onBeforeQuit: fn => T.event.listen('uro-before-quit', async () => { try { await fn(); } catch (_) { /* quit anyway */ } call('quit_now').catch(() => {}); })

@@ -8,11 +8,11 @@
   /* ---------- preview API (browser only) ---------- */
   function previewApi() {
     const seed = window.__uroPreviewSeed; // the website's live demo passes sample data in
-    const d = seed ? { matches: (seed.matches || []).map(L.cleanMatch).filter(Boolean), state: L.normState(seed.state) } : { matches: [], state: L.normState({}) }; const ls = [];
+    const d = seed ? { matches: (seed.matches || []).map(L.cleanMatch).filter(Boolean), state: L.normState(seed.state) } : { matches: [], state: L.normState({}) }; const ls = [], ms = [];
     const pf = window.__uroPreviewFeeds || { codes: { list: [], t: 0, error: null }, queues: { data: null, t: 0, error: null } };
     const feeds = { ...pf, sources: { codes: { name: 'DBD Coupons', url: 'https://www.dbdcoupons.com/' }, queues: { name: 'Dead by Queue', url: 'https://www.deadbyqueue.com/' } } };
     let bk = window.__uroPreviewBackup || null;
-    const out = () => ({ matches: d.matches, state: d.state, feeds, hasKey: false, overlay: null, hotkeyErrors: [], preview: true, social: window.__uroPreviewSocial || null, update: window.__uroPreviewUpdate || null, backup: bk, backupDir: 'Documents › Uro Backups', shrine: window.__uroPreviewShrine || null, dbdSource: { name: 'dbd.tricky.lol', url: 'https://dbd.tricky.lol/' } });
+    const out = () => ({ matches: d.matches, state: d.state, feeds, hasKey: false, overlay: null, hotkeyErrors: [], preview: true, social: window.__uroPreviewSocial || null, update: window.__uroPreviewUpdate || null, backup: bk, backupDir: 'Documents › Uro Backups', shrine: window.__uroPreviewShrine || null, dbdSource: { name: 'dbd.tricky.lol', url: 'https://dbd.tricky.lol/' }, spotify: window.__uroPreviewSpotify ? { installed: true } : null });
     const emit = meta => ls.forEach(f => f(out(), meta || null));
     const ok = v => Promise.resolve(v || { ok: true });
     return {
@@ -34,7 +34,12 @@
       gameData: () => ok(window.__uroPreviewDbd ? { ok: true, data: window.__uroPreviewDbd } : { ok: false, error: 'The Randomizer loads game data in the desktop app.' }),
       icons: list => ok(Object.fromEntries(list.map(x => [x.key, (window.__uroPreviewIcons || {})[x.key] || null]))),
       refreshShrine: () => ok(),
-      onData: f => ls.push(f)
+      onData: f => ls.push(f),
+      // the website demo can show the Spotify panel with a made-up song
+      mediaWatch: on => { const n = window.__uroPreviewSpotify; if (on && n) setTimeout(() => ms.forEach(f => f({ ...n, posAt: Date.now() })), 50); return ok(); },
+      mediaCmd: (a, v) => { const n = window.__uroPreviewSpotify; if (!n) return ok(); if (a === 'toggle') n.playing = !n.playing; if (a === 'shuffle') n.shuffle = v; if (a === 'repeat') n.repeat = v; if (a === 'seek') n.pos = +v; setTimeout(() => ms.forEach(f => f({ ...n, posAt: Date.now() })), 120); return ok(); },
+      mediaOpen: () => ok(),
+      onMedia: f => ms.push(f)
     };
   }
   const api = window.uro || previewApi();
@@ -375,8 +380,10 @@
   /* ---------- first launch: who do you main? ---------- */
   function maybeWelcome() {
     const s = st().settings, needName = !s.name && !s.nameAsked, needMain = !s.asked && !s.main.role;
-    $('#welcome').hidden = !(needName || needMain);
-    $('#wName').hidden = !needName; $('#wMain').hidden = needName;
+    // asked once, also after an update: only when the Spotify app is on this computer
+    const needSpot = !s.spotifyAsked && !!(data.spotify && data.spotify.installed);
+    $('#welcome').hidden = !(needName || needMain || needSpot);
+    $('#wName').hidden = !needName; $('#wMain').hidden = needName || !needMain; $('#wSpot').hidden = needName || needMain || !needSpot;
   }
   $('#nameForm').addEventListener('submit', e => { e.preventDefault(); const n = $('#nameIn').value.trim(); setState(s => { s.settings.name = n; s.settings.nameAsked = true; }); if (n) toast(greeting() + ', ' + n); });
   $('#nameSkip').onclick = () => setState(s => { s.settings.nameAsked = true; });
@@ -548,6 +555,77 @@
     else { $('#updText').textContent = x.error ? `Uro ${x.version} couldn't install by itself. Download it here.` : `Uro ${x.version} is out.`; $('#updText').title = x.error || ''; btn.hidden = false; btn.textContent = 'Download'; }
   }
 
+
+  /* ---------- Spotify panel: right side of the Log page (wide windows), read from the Spotify app ----------
+     The desktop app reads Spotify through the computer's own media controls and sends "now playing" here
+     (api.onMedia). It only looks while the panel is on screen. */
+  let spot = null, spotWatching = false, spotTick = null, spotBusy = false;
+  const spotWide = matchMedia('(min-width: 1400px)');
+  const spotEnabled = () => !!(data && data.spotify && st().settings.spotify);
+  const mmss = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  const spotPos = () => !spot || spot.state !== 'on' ? 0 : Math.min(spot.len || Infinity, spot.pos + (spot.playing ? Math.max(0, Date.now() - spot.posAt) : 0));
+  function spotWatch() {
+    const want = spotEnabled() && view === 'log' && spotWide.matches && !document.hidden;
+    if (want !== spotWatching) { spotWatching = want; api.mediaWatch && api.mediaWatch(want); }
+  }
+  function renderSpot() {
+    const on = spotEnabled();
+    document.body.classList.toggle('spot-on', on);
+    $('#spotCol').hidden = !on;
+    spotWatch();
+    if (!on) return;
+    const s = spot, live = s && s.state === 'on';
+    $('#spotOn').hidden = !live; $('#spotOff').hidden = live;
+    $('#spot').classList.toggle('playing', !!(live && s.playing));
+    $('#spotLive').hidden = !(live && s.playing);
+    if (!live) {
+      const none = (s ? s.state : (data.spotify.installed ? 'idle' : 'none')) === 'none';
+      $('#spotMsg').textContent = !s && data.spotify.installed ? 'Looking for Spotify…' : none ? 'Spotify isn\'t installed on this computer.' : 'Nothing playing in Spotify.';
+      $('#spotOpen').textContent = none ? 'Get Spotify' : 'Open Spotify'; $('#spotOpen').dataset.get = none ? '1' : '';
+      clearInterval(spotTick); spotTick = null; return;
+    }
+    if ($('#spotTitle').textContent !== s.title) { $('#spotTitle').textContent = s.title || 'Unknown song'; $('#spotTitle').title = s.title; }
+    if ($('#spotArtist').textContent !== s.artist) { $('#spotArtist').textContent = s.artist; $('#spotArtist').title = s.artist + (s.album ? ' · ' + s.album : ''); }
+    const img = $('#spotImg');
+    if ((img.dataset.src || '') !== (s.art || '')) { img.dataset.src = s.art || ''; if (s.art) { img.src = s.art; } else img.removeAttribute('src'); img.hidden = !s.art; }
+    $('#spotPlay').title = s.playing ? 'Pause' : 'Play';
+    $('#spotShuffle').hidden = s.shuffle == null; $('#spotShuffle').setAttribute('aria-pressed', !!s.shuffle);
+    $('#spotRepeat').hidden = s.repeat == null; $('#spotRepeat').setAttribute('aria-pressed', !!s.repeat && s.repeat !== 'none');
+    $('#spotOne').hidden = s.repeat !== 'track'; $('#spotRepeat').title = { track: 'Repeat: this song', list: 'Repeat: on' }[s.repeat] || 'Repeat: off';
+    $('#spotBar').classList.toggle('fixed', !s.canSeek || !s.len);
+    spotProgress();
+    if (s.playing && !spotTick) spotTick = setInterval(spotProgress, 500);
+    if (!s.playing && spotTick) { clearInterval(spotTick); spotTick = null; }
+  }
+  function spotProgress() {
+    if (!spot || spot.state !== 'on') return;
+    const p = spotPos(), len = spot.len || 0;
+    $('#spotFill').style.width = len ? Math.min(100, p / len * 100) + '%' : '0';
+    $('#spotPos').textContent = mmss(p); $('#spotLen').textContent = len ? mmss(len) : '–:––';
+    $('#spotBar').setAttribute('aria-valuemax', String(Math.round(len / 1000))); $('#spotBar').setAttribute('aria-valuenow', String(Math.round(p / 1000)));
+  }
+  if (api.onMedia) api.onMedia((s, err) => { if (err) { if (spotBusy) toast(err); return; } spot = s; if (data) renderSpot(); });
+  spotWide.addEventListener('change', () => data && renderSpot());
+  document.addEventListener('visibilitychange', () => data && spotWatch());
+  function spotCmd(action, value, local) {
+    if (!api.mediaCmd || !spot || spot.state !== 'on') return;
+    if (local) { local(spot); renderSpot(); } // shows at once; Spotify's own answer follows in a moment
+    spotBusy = true; setTimeout(() => { spotBusy = false; }, 1500);
+    api.mediaCmd(action, value);
+  }
+  $('#spotPlay').onclick = () => spotCmd('toggle', null, s => { s.pos = spotPos(); s.posAt = Date.now(); s.playing = !s.playing; });
+  $('#spotNext').onclick = () => spotCmd('next');
+  $('#spotPrev').onclick = () => spotCmd('prev');
+  $('#spotShuffle').onclick = () => spotCmd('shuffle', !spot.shuffle, s => { s.shuffle = !s.shuffle; });
+  $('#spotRepeat').onclick = () => { const n = { none: 'list', list: 'track', track: 'none' }[spot.repeat] || 'list'; spotCmd('repeat', n, s => { s.repeat = n; }); };
+  const spotSeek = frac => { if (!spot.canSeek || !spot.len) return; const ms = Math.round(Math.max(0, Math.min(1, frac)) * spot.len); spotCmd('seek', ms, s => { s.pos = ms; s.posAt = Date.now(); }); };
+  $('#spotBar').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); spotSeek((e.clientX - r.left) / r.width); });
+  $('#spotBar').addEventListener('keydown', e => { if (!spot || !spot.len) return; const d = e.key === 'ArrowRight' ? 10000 : e.key === 'ArrowLeft' ? -10000 : 0; if (d) { e.preventDefault(); spotSeek((spotPos() + d) / spot.len); } });
+  $('#spotOpen').onclick = () => { if ($('#spotOpen').dataset.get) api.openExternal('https://www.spotify.com/download/'); else if (api.mediaOpen) api.mediaOpen().then(r => { if (r && r.ok === false && r.error) toast(r.error); }); };
+  $('#spotSet').onchange = e => setState(s => { s.settings.spotify = e.target.checked; s.settings.spotifyAsked = true; });
+  $('#wSpotYes').onclick = () => { setState(s => { s.settings.spotify = true; s.settings.spotifyAsked = true; }); toast(spotWide.matches ? 'Spotify is on the right of the Log page' : 'Spotify shows on the Log page when the window is wide, like full screen'); };
+  $('#wSpotNo').onclick = () => setState(s => { s.settings.spotify = false; s.settings.spotifyAsked = true; });
+
   /* ---------- overlay, connections ---------- */
   function renderOverlay() {
     const o = st().settings.ov;
@@ -572,6 +650,7 @@
     $('#usageOn').checked = s.usage; $('#usageCard').hidden = !data.usageOn;
     $('#pcCard').hidden = typeof data.startup !== 'boolean'; // only in the desktop app
     $('#startupOn').checked = !!data.startup; $('#trayOn').checked = s.tray !== false;
+    $('#spotCard').hidden = !data.spotify; $('#spotSet').checked = !!s.spotify; // the desktop app only
   }
 
   function render() {
@@ -586,6 +665,7 @@
     ({ log: renderLog, streaks: renderStreaks, adepts: renderAdepts, codes: renderCodes, queues: renderQueues, builds: renderBuilds, shrine: renderShrine, 'overlay-setup': renderOverlay, connections: renderConnections, theme: renderTheme, data: () => {} })[view]();
     renderGreet(); renderFolds();
     const u = applyUroboros(); applyTheme(u.on); maybeWelcome(); renderUpdate();
+    document.body.dataset.view = view; renderSpot();
     const mr = st().settings.main.role;
     $('#v-adepts').classList.toggle('sfirst', mr === 's'); document.body.dataset.main = mr || '';
     const qt = quote(); if ($('#headQuip').textContent !== qt) $('#headQuip').textContent = qt;

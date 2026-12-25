@@ -1,6 +1,6 @@
 [package]
 name = "uro"
-version = "0.13.2"
+version = "0.14.0"
 description = "Uro: Dead by Daylight streak tracker by UroWesk"
 authors = ["UroWesk"]
 license = "MIT"
@@ -24,6 +24,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = "=2.12.1"
 uro-sys = { path = "uro-sys" }
+
+# the Spotify panel on Windows: Windows' own media controls (the same version Tauri uses)
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Media", "Media_Control", "Storage", "Storage_Streams", "Win32_System_Com"] }
 
 [profile.release]
 codegen-units = 1

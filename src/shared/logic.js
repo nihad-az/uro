@@ -20,7 +20,7 @@
         name: '', nameAsked: false,
         notify: { video: true, live: true, shrine: true, update: true }, collapsed: {},
         custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' },
-        skSort: 'cur', hideSug: {}
+        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false
       },
       adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}, imported: {}
     };
@@ -71,6 +71,7 @@
     o.settings.collapsed = {}; for (const [k, v] of Object.entries(obj(st.collapsed))) if (/^[a-z]{2,12}$/.test(k) && v === true) o.settings.collapsed[k] = true;
     if (!['auto', 'solo', 'duo', 'squad'].includes(o.settings.ov.mode)) o.settings.ov.mode = 'auto';
     o.settings.skSort = ['cur', 'best', 'trials', 'name'].includes(st.skSort) ? st.skSort : 'cur'; // Streaks tab sort
+    o.settings.spotify = st.spotify === true; o.settings.spotifyAsked = st.spotifyAsked === true; // Spotify panel on the Log page
     o.settings.hideSug = {}; for (const [k, v] of Object.entries(obj(st.hideSug))) if (SUG_KEYS.includes(k) && v === true) o.settings.hideSug[k] = true; // hidden "For you" tips
     o.steamInfo = s.steamInfo && typeof s.steamInfo === 'object' ? s.steamInfo : null;
     // streaks people bring in from before Uro: per character, their record and the streak they're on (counted on from t)

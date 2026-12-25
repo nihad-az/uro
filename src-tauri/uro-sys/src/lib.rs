@@ -6,4 +6,5 @@ pub mod b64;
 pub mod files;
 pub mod img;
 pub mod install;
+pub mod media;
 pub mod overlay;
