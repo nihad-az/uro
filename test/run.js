@@ -462,6 +462,12 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     assert.strictEqual((await Store.open(sys, dir, '0.15.0')).data.state.settings.name, 'Nihad');
   });
 
+  await t('Spotify panel: lyrics size and place are kept within limits', () => {
+    const L = require('../src/shared/logic'), f = s => { const x = L.normState({ settings: s }).settings; return [x.spotText, x.spotPlace]; };
+    assert.deepStrictEqual(f({}), [100, 'side']); assert.deepStrictEqual(f({ spotText: 140, spotPlace: 'bar' }), [140, 'bar']);
+    assert.deepStrictEqual(f({ spotText: 9999, spotPlace: 'x' }), [220, 'side']);
+  });
+
   console.log('releases');
   await t('release files: signed latest.json for Tauri, latest.yml files that move Electron copies over', () => {
     const { releaseFiles } = require('../scripts/release-files');

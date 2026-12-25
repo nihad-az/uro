@@ -259,3 +259,33 @@ body.uro .window{animation:throb 1s ease-in-out infinite}
   .window .bar b{font-size:10px;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .window .bar span{white-space:nowrap}
 }
+
+/* ---------- browser tracker, adept checklist, guide, privacy ---------- */
+.phead{margin:0 0 22px}.phead h1{font-size:clamp(34px,4.2vw,60px)}.phead .lead{max-width:760px}
+h2.h3{margin:0 0 16px;padding:6px 12px;font:400 16px/1.6 var(--ui);letter-spacing:.1em;color:#fff;background:linear-gradient(90deg,#ffffff1c,#ffffff00);border-left:2px solid var(--red);display:flex;align-items:center;gap:10px}
+h2.h3 .cnt{margin-left:auto;color:var(--gold2)}
+.row.between{justify-content:space-between}
+.grid2.top{align-items:start}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.tracker .res button{border:1px solid var(--line);background:#ffffff08;color:var(--mute);font:400 17px var(--ui);letter-spacing:.12em;text-transform:uppercase;min-height:48px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .08s}
+.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{color:#fff;background:linear-gradient(90deg,var(--red),#d71a2e88);border-color:var(--red2)}
+.pick{display:grid;gap:6px;font-size:14px;color:var(--mute)}.pick.inline{display:flex;align-items:center;gap:10px}
+.pick select{min-height:46px;padding:8px 12px;border:1px solid #ffffff22;background:#08090a;color:var(--ink);font:400 17px var(--ui);width:100%}.pick.inline select{width:auto;min-height:38px;font-size:15px}
+.tracker .res{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.tracker .res.two{grid-template-columns:1fr 1fr}
+.tracker .res button{color:var(--ink);font-size:26px;min-height:84px;letter-spacing:.02em}.tracker .res.two button{font-size:22px}
+.tracker .res .win{border-bottom:2px solid var(--red)}.tracker .res button:hover{border-color:#fff;background:#ffffff16}.tracker .res button:active{transform:scale(.96)}
+.tracker .gauge{display:block;width:min(270px,80%);height:auto;margin:4px auto 16px}
+.tracker .hint,.trials+.row .hint{margin:0}.tracker p.hint{margin-top:12px}
+.btn:disabled{opacity:.45;cursor:default}
+.tstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tstats div{display:grid;gap:2px;text-align:center;padding:10px 6px;border:1px solid var(--line);background:#ffffff06}.tstats b{font-weight:400;font-size:26px;line-height:1.2}.tstats span{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.trials{list-style:none;margin:0;padding:0}.trials li{display:grid;grid-template-columns:92px minmax(0,1fr) auto 40px;gap:12px;align-items:center;border-bottom:1px solid #ffffff0a}
+.trials b{font-weight:400;font-size:14px;text-align:center;border:1px solid #ffffff22;color:var(--mute)}.trials b.win{background:var(--red);border-color:var(--red2);color:#fff}
+.trials time{font-size:13px;color:var(--mute)}.trials button{min-height:44px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer}.trials button:hover{color:var(--red2)}
+.upsell{display:grid;gap:16px}.upsell p{margin:0;color:#c8c0b6;max-width:760px}
+.checks{list-style:none;margin:0;padding:0;columns:2;column-gap:16px}.checks li{break-inside:avoid}
+.checks label{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer}.checks input{width:18px;height:18px;flex:none;accent-color:var(--red)}.checks input:checked+span{color:var(--mute);text-decoration:line-through}
+.body{margin:0;max-width:820px;color:#c8c0b6}
+.article h2:not(.h3){font-size:24px;line-height:1.25;margin-top:26px}.article .card>h2:first-child{margin-top:0}.article p,.article li{max-width:760px;color:#c8c0b6}.article .card>p{margin:10px 0 0}.article ol.steps{margin:12px 0 0;padding-left:26px}.article ol.steps li{margin:6px 0}
+.ad{margin:16px 0;min-height:120px;text-align:center}.ad small{display:block;margin-bottom:4px;font-size:11px;letter-spacing:.12em;color:var(--mute)}
+@media (max-width:560px){.checks{columns:1}.trials li{grid-template-columns:78px minmax(0,1fr) 40px}.trials time{display:none}.tracker .res{gap:5px}.tracker .res button{font-size:20px;min-height:66px}}

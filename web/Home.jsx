@@ -11,7 +11,7 @@ export default function Home() {
           <div className="row">
             <a className="btn red" href={YT + '?sub_confirmation=1'} {...extLink}><Icon n="play" />Subscribe</a>
             <a className="btn twitch" href={TW} {...extLink}><Icon n="twitch" />Follow on Twitch</a>
-            <a className="btn" href="uro/index.html"><Icon n="shades" />Get Uro</a>
+            <a className="btn" href="uro/"><Icon n="shades" />Get Uro</a>
           </div>
         </div>
       </Reveal>
@@ -40,7 +40,7 @@ export default function Home() {
         <div>
           <Wordmark />
           <p className="lead">The Dead by Daylight tracker from the channel. Win streaks, adepts, codes, queue times and an OBS overlay, in a Resident Evil 5 style menu.</p>
-          <div className="row" style={{ marginTop: 22 }}><DlButton /><a className="btn" href="uro/index.html"><Icon n="eye" />See features</a></div>
+          <div className="row" style={{ marginTop: 22 }}><DlButton /><a className="btn" href="uro/web/"><Icon n="monitor" />Use in browser</a><a className="btn" href="uro/"><Icon n="eye" />See features</a></div>
           <p className="hint">Free · Windows and Linux · <Version /></p>
           <Counts />
         </div>

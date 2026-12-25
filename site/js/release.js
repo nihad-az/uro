@@ -3,9 +3,9 @@
    or the GitHub release, e.g. 'https://github.com/YOUR-NAME/uro/releases/download/v0.12.0/'.
    The file names match what .github/workflows/release.yml produces (Tauri's names). */
 window.URO_RELEASE = {
-  version: '0.12.0',          // fallback only: the site picks up the newest GitHub release by itself
-  date: '3 December 2026',
-  base: 'https://github.com/nihad-az/uro/releases/download/v0.12.0/', // fallback only, like version
+  version: '0.16.0',          // fallback only: the site picks up the newest GitHub release by itself
+  date: '25 December 2026',
+  base: 'https://github.com/nihad-az/uro/releases/download/v0.16.0/', // fallback only, like version
   youtube: 'https://www.youtube.com/@UroWesk',
   // download and player counts: the stats worker URL (server/stats-worker). Leave empty to count
   // downloads straight from GitHub (repo below) without the player count.

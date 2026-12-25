@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- The picture shown when someone shares a urowesk.com link (site/img/share.png, 1200 × 630).
+     Delete site/img/share.png and push to have .github/workflows/site.yml draw it again. -->
+<html lang="en"><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&display=block">
+<style>
+body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;color:#f1ece4;font-family:'Special Elite',monospace;background:radial-gradient(900px 600px at 85% 110%,#5d0b16,#0a0a0b 70%)}
+div{position:absolute;left:80px;top:130px;width:560px}
+b{display:block;font-weight:400;font-size:150px;line-height:1;letter-spacing:.06em}
+p{font-size:44px;line-height:1.25;margin:26px 0 0}
+p+p{font-size:26px;color:#d9b45b}
+svg{position:absolute;right:70px;top:105px;width:420px;height:420px}
+</style>
+<div><b>URO</b><p>Dead by Daylight win streak tracker</p><p>Free on Windows, Linux and the web</p></div>
+<svg id="g" class="gauge" viewBox="0 0 220 220"></svg>
+<script src="../src/shared/logic.js"></script>
+<script>document.getElementById('g').innerHTML = UroLogic.gaugeSVG(27, 'g', {});</script>
+</html>

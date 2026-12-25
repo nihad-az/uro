@@ -1,0 +1,27 @@
+# Rebuilds the website files in site/ when the app or website code changes, and commits them.
+name: site
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'site/css/**', 'site/img/**', 'src/**', 'scripts/build-site.js', 'scripts/build-web.js', 'site/js/ads.js', 'site/js/release.js', '.github/workflows/site.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: site
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+      - run: npm run site
+      - name: Share picture (only when it's missing)
+        run: test -f site/img/share.png || google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=1200,630 --virtual-time-budget=8000 --screenshot="$PWD/site/img/share.png" "file://$PWD/web/share.html"
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site
+          git diff --cached --quiet || (git commit -m "Rebuild the website" && git pull --rebase && git push)

@@ -36,7 +36,7 @@ async function fetchStats(REL) {
   return null;
 }
 
-export function SiteProvider({ page, pre, release, children }) {
+export function SiteProvider({ page, pre, release, ads, children }) {
   // first render matches the prerendered HTML exactly; OS, newest release and counts arrive after
   const [rel, setRel] = useState({ version: release.version, base: release.base });
   const [os, setOs] = useState(null);
@@ -57,7 +57,7 @@ export function SiteProvider({ page, pre, release, children }) {
   }, []);
   const file = f => f.file.replace('{v}', rel.version);
   const href = f => (/^https?:/.test(rel.base) ? rel.base : pre + 'uro/' + rel.base) + file(f);
-  const value = { page, pre, os, stats, version: rel.version, platforms: release.platforms, file, href };
+  const value = { page, pre, ads, os, stats, version: rel.version, platforms: release.platforms, file, href };
   return <Site.Provider value={value}>{children}</Site.Provider>;
 }
 
@@ -81,7 +81,7 @@ export function DlButton({ className = 'btn red' }) {
   const { os, platforms, href, pre } = useSite();
   const p = os && platforms[os];
   if (p) { const f = p.files.find(x => x.main); return <a className={className} href={href(f)} download><Icon n="down" />Download for {p.name}</a>; }
-  return <a className={className} href={pre + 'uro/download.html'}><Icon n="down" />Download Uro</a>;
+  return <a className={className} href={pre + 'uro/download'}><Icon n="down" />Download Uro</a>;
 }
 export const Version = () => <>v{useSite().version}</>;
 
@@ -201,4 +201,26 @@ export function TwitchPlayer({ channel }) {
   useEffect(() => setHost(location.hostname || ''), []);
   if (host === '') return <div className="off">Watch at <a href={'https://www.twitch.tv/' + channel} {...ext}>twitch.tv/{channel}</a></div>;
   return <iframe src={host ? `https://player.twitch.tv/?channel=${channel}&parent=${host}&muted=true&autoplay=false` : undefined} title="UroWesk on Twitch" loading="lazy" allowFullScreen />;
+}
+
+/* ---------- an ad (Google AdSense, set up in site/js/ads.js; nothing at all until then) ---------- */
+export function Ad({ slot }) {
+  const { ads } = useSite(), ref = useRef(null), id = ads && ads.client && ads.slots && ads.slots[slot];
+  useEffect(() => {
+    if (!id || !ref.current || ref.current.dataset.on) return;
+    ref.current.dataset.on = '1';
+    if (!document.getElementById('adsbygoogle')) {
+      const s = document.createElement('script'); s.id = 'adsbygoogle'; s.async = true; s.crossOrigin = 'anonymous';
+      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ads.client);
+      document.head.appendChild(s);
+    }
+    (window.adsbygoogle = window.adsbygoogle || []).push({});
+  }, [id]);
+  if (!id) return null;
+  return (
+    <aside className="ad" aria-label="Advertisement">
+      <small>Advertisement</small>
+      <ins ref={ref} className="adsbygoogle" style={{ display: 'block' }} data-ad-client={ads.client} data-ad-slot={id} data-ad-format="auto" data-full-width-responsive="true" />
+    </aside>
+  );
 }

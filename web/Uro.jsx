@@ -51,11 +51,11 @@ export default function Uro() {
     <>
       <Reveal as="section" className="card edge split" id="demo" shown>
         <div>
-          <p className="chapter">Chapter 1 · The tracker</p>
+          <p className="chapter">Free Dead by Daylight win streak tracker</p>
           <Wordmark />
           <h1 style={{ marginTop: 14, fontSize: 'clamp(40px,4.6vw,66px)' }}>Every streak.<br />Every adept.<br /><em>One app.</em></h1>
           <p className="lead">Uro tracks your win streaks, adepts, codes and queue times, and puts your streak on stream. Free, runs on your computer, no account.</p>
-          <div className="row" style={{ marginTop: 22 }}><DlButton /><a className="btn" href="download.html#all">All systems</a></div>
+          <div className="row" style={{ marginTop: 22 }}><DlButton /><a className="btn" href="web/"><Icon n="monitor" />Use in browser</a><a className="btn" href="download#all">All systems</a></div>
           <p className="hint">Windows · Linux · <Version /></p>
           <Counts />
         </div>
