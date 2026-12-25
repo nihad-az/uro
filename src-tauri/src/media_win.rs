@@ -1,16 +1,23 @@
 //! The Spotify panel on Windows: reads and controls the Spotify desktop app through Windows' own media
 //! controls (GlobalSystemMediaTransportControls, the same ones the volume flyout shows). Local only:
 //! no Spotify account, no web API, nothing sent anywhere. Written against windows 0.62.2.
+//! The volume is Spotify's own slider in Windows' volume mixer, so games and voice chat keep theirs.
 
 use uro_sys::b64 as base64;
-use uro_sys::media::{installed, Now};
+use uro_sys::media::{installed, percent, Now};
+use windows::core::{Interface, PWSTR};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
 use windows::Media::MediaPlaybackAutoRepeatMode;
 use windows::Storage::Streams::DataReader;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::Media::Audio::{
+    eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+};
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 
 /// Windows counts time in 100-nanosecond steps; file times start in 1601.
 const TICKS_PER_MS: i64 = 10_000;
@@ -75,16 +82,19 @@ impl Media {
             now.title = p.Title().map(|h| h.to_string()).unwrap_or_default();
             now.artist = p.Artist().map(|h| h.to_string()).unwrap_or_default();
             now.album = p.AlbumTitle().map(|h| h.to_string()).unwrap_or_default();
-            // the cover is read once per song (Spotify sometimes sets it a moment after the title, so a few tries)
+            // the cover is read a few times when a song starts: Spotify sets it a moment after the title, and
+            // until then there may be none, or a stand-in picture with only its logo. The last one read stays.
             let key = now.key();
             if key != self.art_key {
                 self.art_key = key;
                 self.art.clear();
                 self.art_tries = 0;
             }
-            if self.art.is_empty() && self.art_tries < 5 {
+            if self.art_tries < 6 {
                 self.art_tries += 1;
-                self.art = p.Thumbnail().ok().and_then(|r| read_picture(&r)).unwrap_or_default();
+                if let Some(pic) = p.Thumbnail().ok().and_then(|r| read_picture(&r)) {
+                    self.art = pic;
+                }
             }
             now.art = self.art.clone();
         }
@@ -121,10 +131,14 @@ impl Media {
         if now.title.is_empty() && !now.playing {
             return Now::empty(true);
         }
+        now.volume = mixer_volumes().first().and_then(level);
         now
     }
 
     pub fn command(&mut self, action: &str, value: &str) -> Result<(), String> {
+        if action == "volume" {
+            return set_volume(percent(value)?);
+        }
         let s = self.session().ok_or("Spotify isn't playing anything")?;
         let op = match action {
             "toggle" => s.TryTogglePlayPauseAsync(),
@@ -148,6 +162,80 @@ impl Media {
             Err(e) => Err(e.to_string()),
         }
     }
+}
+
+/// Spotify's sliders in the volume mixer: one for each speaker or headset it has played on.
+fn mixer_volumes() -> Vec<ISimpleAudioVolume> {
+    let mut out = Vec::new();
+    unsafe {
+        let Ok(all) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else {
+            return out;
+        };
+        let Ok(devices) = all.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
+            return out;
+        };
+        for d in 0..devices.GetCount().unwrap_or(0) {
+            let sessions = devices
+                .Item(d)
+                .and_then(|dev| dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None))
+                .and_then(|m| m.GetSessionEnumerator());
+            let Ok(sessions) = sessions else { continue };
+            for i in 0..sessions.GetCount().unwrap_or(0) {
+                let Ok(c) = sessions.GetSession(i).and_then(|c| c.cast::<IAudioSessionControl2>()) else {
+                    continue;
+                };
+                if c.GetProcessId().map(is_spotify).unwrap_or(false) {
+                    if let Ok(v) = c.cast::<ISimpleAudioVolume>() {
+                        out.push(v);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Is this program Spotify.exe?
+fn is_spotify(pid: u32) -> bool {
+    if pid == 0 {
+        return false; // Windows' own sounds
+    }
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return false;
+        };
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+        let _ = CloseHandle(h);
+        ok && String::from_utf16_lossy(&buf[..len as usize]).to_lowercase().ends_with("\\spotify.exe")
+    }
+}
+
+/// 0 to 100; muted counts as 0.
+fn level(v: &ISimpleAudioVolume) -> Option<i32> {
+    unsafe {
+        if v.GetMute().map(|m| m.as_bool()).unwrap_or(false) {
+            return Some(0);
+        }
+        v.GetMasterVolume().ok().map(|x| (x * 100.0).round() as i32)
+    }
+}
+
+fn set_volume(pct: i32) -> Result<(), String> {
+    let all = mixer_volumes();
+    if all.is_empty() {
+        return Err("Play something in Spotify first".into());
+    }
+    for v in all {
+        unsafe {
+            v.SetMasterVolume(pct as f32 / 100.0, std::ptr::null()).map_err(|e| e.to_string())?;
+            if pct > 0 {
+                let _ = v.SetMute(false, std::ptr::null()); // moving the slider up also unmutes
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The cover picture as a data: URL (at most 3 MB).

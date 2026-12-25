@@ -20,7 +20,7 @@
         name: '', nameAsked: false,
         notify: { video: true, live: true, shrine: true, update: true }, collapsed: {},
         custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' },
-        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false
+        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false, spotLyrics: false, spotW: 0, spotH: 0
       },
       adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}, imported: {}
     };
@@ -72,6 +72,9 @@
     if (!['auto', 'solo', 'duo', 'squad'].includes(o.settings.ov.mode)) o.settings.ov.mode = 'auto';
     o.settings.skSort = ['cur', 'best', 'trials', 'name'].includes(st.skSort) ? st.skSort : 'cur'; // Streaks tab sort
     o.settings.spotify = st.spotify === true; o.settings.spotifyAsked = st.spotifyAsked === true; // Spotify panel on the Log page
+    o.settings.spotLyrics = st.spotLyrics === true; // lyrics: the one part of the panel that goes online, so it's asked for on its own
+    const px = (v, lo, hi) => Number.isFinite(v) && v > 0 ? Math.min(hi, Math.max(lo, Math.round(v))) : 0;
+    o.settings.spotW = px(st.spotW, 220, 720); o.settings.spotH = px(st.spotH, 110, 900); // the size you dragged it to (0 = normal)
     o.settings.hideSug = {}; for (const [k, v] of Object.entries(obj(st.hideSug))) if (SUG_KEYS.includes(k) && v === true) o.settings.hideSug[k] = true; // hidden "For you" tips
     o.steamInfo = s.steamInfo && typeof s.steamInfo === 'object' ? s.steamInfo : null;
     // streaks people bring in from before Uro: per character, their record and the streak they're on (counted on from t)

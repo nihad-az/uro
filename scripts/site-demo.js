@@ -28,7 +28,7 @@
       mode: { k: scene === 'duo' ? 'duo' : 'solo', s: scene === 'squads' ? 'squad' : 'solo' },
       duo: { name: 'Wesk', c: 'k3' }, squad: { names: 'Wesk, Ada, Chris' },
       custom: scene === 'custom' ? { on: true, a: '#2fb6a8', b: '#e8c35a', bg: 'k', font: 'tw', cursor: 'w' } : undefined,
-      spotify: scene === 'spotify', spotifyAsked: true,
+      spotify: scene === 'spotify', spotifyAsked: true, spotLyrics: scene === 'spotify',
       collapsed: { foryou: true } },
     // streaks brought in from before Uro (the Streaks tab)
     imported: { k20: { cur: 14, best: 31, t: 0 }, k3: { cur: 2, best: 18, t: 0 }, k12: { cur: 0, best: 9, t: 0 } },
@@ -38,7 +38,9 @@
   // the Spotify panel with a made-up song (the real app reads the Spotify app on the computer)
   if (scene === 'spotify') {
     const art = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a0a12"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="30" fill="none" stroke="#d71a2e" stroke-width="3"/><circle cx="50" cy="50" r="6" fill="#c9a24a"/></svg>');
-    window.__uroPreviewSpotify = { state: 'on', title: 'Seven Minutes', artist: 'The Fog Choir', album: 'Entity', playing: true, pos: 74000, len: 221000, posAt: now, shuffle: false, repeat: 'none', canSeek: true, art };
+    window.__uroPreviewSpotify = { state: 'on', title: 'Seven Minutes', artist: 'The Fog Choir', album: 'Entity', playing: true, pos: 74000, len: 221000, posAt: now, shuffle: false, repeat: 'none', canSeek: true, volume: 64, art };
+    // made-up words for the made-up song
+    window.__uroPreviewLyrics = { kind: 'synced', lines: ['The generators hum below', 'I count the lights, I count them slow', '', 'Seven minutes on the clock', 'Seven doors I need to lock', 'You can run into the fog', 'I already know the song', '', 'Sunglasses on in the dead of night', 'Nobody gets out of sight', 'Seven minutes, make it last', 'You were never quite that fast', '', 'The hook is cold, the gate is near', 'I was never far from here'].map((text, i) => ({ t: 52000 + i * 5200, text })) };
   }
 
   const view = { log: 'log', spotify: 'log', uro: 'log', survivor: 'log', duo: 'log', custom: 'log', streaks: 'streaks', squads: 'streaks', codes: 'codes', queues: 'queues', adepts: 'adepts', overlay: 'overlay-setup' }[scene] || 'log';

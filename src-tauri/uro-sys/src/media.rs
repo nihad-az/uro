@@ -23,6 +23,8 @@ pub struct Now {
     /// "none" | "list" | "track"
     pub repeat: Option<&'static str>,
     pub can_seek: bool,
+    /// Spotify's own volume, 0 to 100 (not the computer's); None when it can't be read
+    pub volume: Option<i32>,
     /// cover art: a data: URL (Windows) or the https link Spotify gives (Linux); empty when there is none
     pub art: String,
 }
@@ -45,6 +47,34 @@ pub fn unix_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// A volume from the window: 0 to 100.
+pub fn percent(value: &str) -> Result<i32, String> {
+    value
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .map(|v| v.round().clamp(0.0, 100.0) as i32)
+        .ok_or_else(|| "bad volume".into())
+}
+
+/// The link that opens a search in the Spotify app. Everything but letters and digits is %-encoded,
+/// so nothing typed can become more than a search.
+pub fn search_link(query: &str) -> Option<String> {
+    let q: String = query.trim().chars().take(200).collect();
+    if q.is_empty() {
+        return None;
+    }
+    let mut out = String::from("spotify:search:");
+    for b in q.bytes() {
+        if b.is_ascii_alphanumeric() {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    Some(out)
 }
 
 /// Is the Spotify desktop app on this computer? (Only files are looked at; nothing is started.)
@@ -299,6 +329,7 @@ pub fn from_mpris(props: &V, now_ms: i64) -> Now {
             _ => "none",
         }),
         can_seek: props.get("CanSeek").and_then(|v| v.bool()).unwrap_or(false),
+        volume: props.get("Volume").and_then(|v| v.num()).map(|v| (v * 100.0).round().clamp(0.0, 100.0) as i32),
         art: m("mpris:artUrl")
             .and_then(|v| v.str())
             .filter(|u| u.starts_with("https://"))
@@ -342,6 +373,7 @@ pub mod linux {
             "next" => gdbus(&["--method", &format!("{PLAYER}.Next")]),
             "prev" => gdbus(&["--method", &format!("{PLAYER}.Previous")]),
             "shuffle" => set("Shuffle", format!("<{}>", value == "true")),
+            "volume" => set("Volume", format!("<{:.2}>", percent(value)? as f64 / 100.0)),
             "repeat" => set(
                 "LoopStatus",
                 format!(
@@ -382,6 +414,18 @@ pub mod linux {
             })
             .and_then(|m| m.get("mpris:trackid").and_then(|t| t.str()).map(String::from))
             .unwrap_or_default()
+    }
+
+    /// Opens a spotify: link (a search) in the Spotify app.
+    pub fn open_link(link: &str) -> Result<(), String> {
+        Command::new("xdg-open")
+            .arg(link)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
+            .map_err(|_| "Couldn't open Spotify".into())
     }
 
     /// Starts Spotify (the classic package, the snap or the Flatpak).
@@ -427,7 +471,19 @@ mod tests {
         assert_eq!(n.shuffle, Some(false));
         assert_eq!(n.repeat, Some("list"));
         assert!(n.can_seek);
+        assert_eq!(n.volume, Some(100));
         assert_eq!(n.art, "https://i.scdn.co/image/ab67616d0000b273abc");
+    }
+
+    #[test]
+    fn volume_and_search_are_checked() {
+        assert_eq!(percent("42.4"), Ok(42));
+        assert_eq!(percent("900"), Ok(100));
+        assert_eq!(percent("-3"), Ok(0));
+        assert!(percent("NaN").is_err() && percent("loud").is_err());
+        assert_eq!(search_link(" daft punk ").as_deref(), Some("spotify:search:daft%20punk"));
+        assert_eq!(search_link("a&b \"c\" é").as_deref(), Some("spotify:search:a%26b%20%22c%22%20%C3%A9"));
+        assert_eq!(search_link("  "), None);
     }
 
     #[test]

@@ -117,7 +117,7 @@ fn media_json(n: &media::Now) -> Value {
     json!({
         "state": n.state, "title": n.title, "artist": n.artist, "album": n.album, "playing": n.playing,
         "pos": n.pos, "len": n.len, "posAt": n.pos_at, "shuffle": n.shuffle, "repeat": n.repeat,
-        "canSeek": n.can_seek, "art": n.art,
+        "canSeek": n.can_seek, "volume": n.volume, "art": n.art,
     })
 }
 
@@ -166,6 +166,9 @@ fn media_thread(app: AppHandle) -> Sender<MediaMsg> {
                     if let Err(e) = player.command(&action, &value) {
                         let _ = app.emit("uro-media-error", e);
                     }
+                    if action == "volume" {
+                        continue; // a dragged slider sends many: no waiting, the next look shows it
+                    }
                     std::thread::sleep(Duration::from_millis(250)); // let Spotify catch up, then show it
                     look(&mut player, &mut last, false);
                 }
@@ -192,10 +195,10 @@ async fn media_watch(app: AppHandle, on: bool) -> Result<(), String> {
     media_send(&app, MediaMsg::Watch(on))
 }
 
-/// A Spotify button: toggle, next, prev, shuffle (value "true"/"false"), repeat ("none"/"list"/"track"), seek (ms).
+/// A Spotify button: toggle, next, prev, shuffle (value "true"/"false"), repeat ("none"/"list"/"track"), seek (ms), volume (0-100).
 #[tauri::command]
 async fn media_cmd(app: AppHandle, action: String, value: Option<String>) -> Result<(), String> {
-    if !["toggle", "next", "prev", "shuffle", "repeat", "seek"].contains(&action.as_str()) {
+    if !["toggle", "next", "prev", "shuffle", "repeat", "seek", "volume"].contains(&action.as_str()) {
         return Err("unknown action".into());
     }
     media_send(&app, MediaMsg::Cmd(action, value.unwrap_or_default()))
@@ -212,6 +215,21 @@ async fn media_open(app: AppHandle) -> Result<(), String> {
     {
         let _ = app;
         blocking(media::linux::open).await
+    }
+}
+
+/// The panel's search box: opens the search in the Spotify app.
+#[tauri::command]
+async fn media_search(app: AppHandle, query: String) -> Result<(), String> {
+    let link = media::search_link(&query).ok_or("Type something to search for")?;
+    #[cfg(windows)]
+    {
+        app.opener().open_url(link, None::<&str>).map_err(s)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        blocking(move || media::linux::open_link(&link)).await
     }
 }
 
@@ -266,6 +284,8 @@ async fn fs_copy(st: State<'_, Uro>, from: String, to: String) -> Result<(), Str
 struct HttpResp {
     status: u16,
     body: String,
+    /// seconds a busy site asked to wait
+    retry_after: Option<u64>,
 }
 
 #[tauri::command]
@@ -297,11 +317,13 @@ async fn http(
             Err(e) => return Err(format!("fetch failed: {e}")),
         };
         let status = resp.status();
+        let retry_after = resp.header("retry-after").and_then(|v| v.trim().parse().ok());
         let mut buf = Vec::new();
         resp.into_reader().take(20 * 1024 * 1024).read_to_end(&mut buf).map_err(s)?;
         Ok(HttpResp {
             status,
             body: String::from_utf8_lossy(&buf).into_owned(),
+            retry_after,
         })
     })
     .await
@@ -672,7 +694,8 @@ fn main() {
             update_install,
             media_watch,
             media_cmd,
-            media_open
+            media_open,
+            media_search
         ])
         .run(tauri::generate_context!())
         .expect("error while running Uro");

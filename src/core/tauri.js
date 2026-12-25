@@ -17,7 +17,7 @@
     fetch: async (url, o) => {
       o = o || {};
       const r = await call('http', { url: String(url), method: o.method || 'GET', headers: o.headers || {}, body: o.body == null ? null : String(o.body), timeoutMs: o.timeout || 20000 });
-      return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => r.body, json: async () => JSON.parse(r.body) };
+      return { ok: r.status >= 200 && r.status < 300, status: r.status, retryAfter: r.retry_after || 0, text: async () => r.body, json: async () => JSON.parse(r.body) };
     },
     read: path => call('fs_read', { path }),
     write: (path, data) => typeof data === 'string' ? call('fs_write', { path, text: data }) : call('fs_write_b64', { path, b64: b64(data) }),
@@ -51,6 +51,7 @@
     mediaWatch: on => call('media_watch', { on: !!on }),
     mediaCmd: (action, value) => call('media_cmd', { action, value: value == null ? null : String(value) }),
     mediaOpen: () => call('media_open'),
+    mediaSearch: query => call('media_search', { query: String(query || '') }),
     onMedia: cb => { T.event.listen('uro-media', e => cb(e.payload)); T.event.listen('uro-media-error', e => cb(null, String(e.payload))); },
     quit: () => call('quit_now'),
     // the tray's Quit (and the OS shutting down) asks the window to save first

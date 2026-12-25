@@ -106,9 +106,11 @@
       </div>
       <div class="card"><ul class="recent" id="recent"></ul></div>
     </div>
-    <aside class="stack spotcol" id="spotCol" hidden>
+    <aside class="spotcol" id="spotCol" hidden>
+      <div class="spotgrip" id="spotGrip" role="separator" aria-orientation="vertical" aria-label="Resize Spotify" tabindex="0" title="Drag to resize. Double-click for the normal size"></div>
       <section class="card spot" id="spot" aria-label="Spotify">
-        <div class="spothead"><h3>Spotify</h3><span class="spotlive" id="spotLive" hidden><i></i>Playing</span></div>
+        <div class="spothead"><h3>Spotify</h3><span class="spotlive" id="spotLive" hidden><i></i>Playing</span><span class="spottools"><button type="button" class="spotbtn sm" id="spotFind" title="Search Spotify" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="spotbtn sm" id="spotLyr" title="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11h10M4 16h13M4 21h7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div>
+        <form class="spotsearch" id="spotSearch"><input type="search" id="spotQ" maxlength="200" placeholder="Search in Spotify" aria-label="Search in Spotify" autocomplete="off"></form>
         <div class="spotbody" id="spotOn">
           <div class="spotart" id="spotArt"><img id="spotImg" alt="" hidden><svg class="spotnoart" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
           <div class="spotmeta"><b id="spotTitle"></b><span id="spotArtist"></span></div>
@@ -121,8 +123,10 @@
             <button type="button" class="spotbtn" id="spotNext" title="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
             <button type="button" class="spotbtn sm" id="spotRepeat" title="Repeat" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><em id="spotOne" hidden>1</em></button>
           </div>
+          <div class="spotvol" id="spotVol" hidden><button type="button" class="spotbtn sm" id="spotMute" title="Mute Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path class="v-on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path class="v-off" d="m16 9.5 5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button><input type="range" id="spotVolR" min="0" max="100" step="1" aria-label="Spotify volume" title="Spotify's volume only"><span id="spotVolN"></span></div>
         </div>
         <div class="spotempty" id="spotOff" hidden><p id="spotMsg"></p><button type="button" class="btn small" id="spotOpen"></button></div>
+        <div class="spotlyr" id="spotLyrics" hidden><div class="lyrbox" id="lyrBox" tabindex="0" aria-label="Lyrics"></div><p class="lyrsrc">Lyrics: <a href="https://lrclib.net/">LRCLIB</a></p><div class="lyrgrip" id="lyrGrip" role="separator" aria-orientation="horizontal" aria-label="Resize lyrics" tabindex="0" title="Drag to resize. Double-click for the normal size"></div></div>
       </section>
     </aside>
   </section>
@@ -243,7 +247,9 @@
     <div class="card stack" id="spotCard" hidden>
       <h3>Spotify</h3>
       <label class="check"><input type="checkbox" id="spotSet"> Show Spotify on the Log page</label>
-      <p class="hint" id="spotHint">See what's playing and control it from Uro. It talks to the Spotify app on this computer through your system's media controls: no Spotify login, nothing sent anywhere. Shows when the window is wide, like full screen.</p>
+      <p class="hint" id="spotHint">See what's playing and control it from Uro. It talks to the Spotify app on this computer through your system's media controls, with no Spotify login. In a wide window it sits on the right (drag its edge to resize it); in a smaller one it's a bar at the bottom.</p>
+      <label class="check"><input type="checkbox" id="lyrSet"> Show lyrics</label>
+      <p class="hint">Lyrics come from <a href="https://lrclib.net/">LRCLIB</a>, a free community database. While this is on, Uro sends it the title, artist, album and length of the song you're playing. Off, nothing is sent.</p>
     </div>
     <div class="card stack" id="usageCard">
       <h3>Player count</h3>
@@ -317,7 +323,7 @@
   </div>
   <div class="wbox" id="wSpot" hidden>
     <h2>Show Spotify in Uro?</h2>
-    <p class="wsub">See what's playing in your Spotify app and skip, pause or shuffle without leaving Uro. It sits on the right of the Log page when the window is wide. No Spotify login, nothing sent anywhere.</p>
+    <p class="wsub">See what's playing in your Spotify app and skip, pause or shuffle without leaving Uro. It sits on the right of the Log page, or at the bottom when the window is small. No Spotify login, nothing sent anywhere.</p>
     <div class="row wspotrow"><button type="button" class="btn red" id="wSpotYes">Yes, show it</button><button type="button" class="btn ghost" id="wSpotNo">No thanks</button></div>
     <p class="hint">You can change this any time in Settings.</p>
   </div>
@@ -337,6 +343,7 @@
 <script src="../core/social.js"></script>
 <script src="../core/dbd.js"></script>
 <script src="../core/icons.js"></script>
+<script src="../core/lyrics.js"></script>
 <script src="../core/portraits.js"></script>
 <script src="../core/updater.js"></script>
 <script src="../core/usage.js"></script>

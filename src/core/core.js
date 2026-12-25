@@ -14,6 +14,7 @@
   async function start(sys, host) {
     const { Store, normalize } = M.store, feeds = M.feeds, backups = M.backups, CFG = M.config;
     const info = await host.info(); // { version, os: 'windows'|'linux', dataDir, docsDir, overlayUrl, installKind, startup }
+    const lyrics = new M.lyrics.Lyrics(sys.fetch, info.version);
     feeds.setFetch(sys.fetch); M.steam.setFetch(sys.fetch);
     const store = await Store.open(sys, info.dataDir, info.version);
     const portraits = new M.portraits.Portraits(sys, sys.join(info.dataDir, 'portraits'));
@@ -264,6 +265,9 @@
       mediaWatch: on => host.mediaWatch ? host.mediaWatch(on).catch(() => {}) : Promise.resolve(),
       mediaCmd: (action, value) => host.mediaCmd ? host.mediaCmd(action, value).catch(e => ({ ok: false, error: String(e.message || e) })) : Promise.resolve(),
       mediaOpen: () => host.mediaOpen ? host.mediaOpen().then(() => ({ ok: true }), e => ({ ok: false, error: String(e.message || e) })) : Promise.resolve({ ok: false }),
+      mediaSearch: q => host.mediaSearch ? host.mediaSearch(q).then(() => ({ ok: true }), e => ({ ok: false, error: String(e.message || e) })) : Promise.resolve({ ok: false }),
+      // asks LRCLIB only while lyrics are switched on
+      mediaLyrics: song => store.data.state.settings.spotLyrics ? lyrics.find(song).then(r => ({ ok: true, ...r }), () => ({ ok: false })) : Promise.resolve({ ok: true, kind: 'off' }),
       onMedia: cb => { if (host.onMedia) host.onMedia(cb); }
     };
 
@@ -288,7 +292,7 @@
 
   /* window.uro is needed the moment app.js loads, before the data file is read: each call waits for start(). */
   function lazyApi(ready) {
-    const names = ['get', 'addMatch', 'deleteMatch', 'undo', 'setState', 'setSteamKey', 'steamSync', 'copyText', 'openExternal', 'showDataFile', 'importData', 'wipe', 'refreshFeeds', 'portrait', 'installUpdate', 'deleteLogs', 'backupNow', 'openBackups', 'restoreBackup', 'randomBuild', 'gameData', 'icons', 'refreshShrine', 'setStartup', 'quit', 'mediaWatch', 'mediaCmd', 'mediaOpen'];
+    const names = ['get', 'addMatch', 'deleteMatch', 'undo', 'setState', 'setSteamKey', 'steamSync', 'copyText', 'openExternal', 'showDataFile', 'importData', 'wipe', 'refreshFeeds', 'portrait', 'installUpdate', 'deleteLogs', 'backupNow', 'openBackups', 'restoreBackup', 'randomBuild', 'gameData', 'icons', 'refreshShrine', 'setStartup', 'quit', 'mediaWatch', 'mediaCmd', 'mediaOpen', 'mediaSearch', 'mediaLyrics'];
     const api = {};
     for (const n of names) api[n] = (...a) => ready.then(x => x[n](...a));
     api.onData = cb => { ready.then(x => x.onData(cb)); };

@@ -537,12 +537,19 @@ button.sk:hover{border-color:var(--red2);background:color-mix(in srgb,var(--red)
 
 .kpduo .pk:not(.has){display:none}
 
-/* ---------- Spotify panel: a third column on the Log page when the window is wide ---------- */
-.spotcol{display:none}
+/* ---------- Spotify panel: a bar at the bottom of the Log page; a resizable column on the right when the window is wide ---------- */
+.spotcol{container-type:inline-size;position:relative}
+.spotgrip,.lyrgrip{position:absolute;z-index:3;touch-action:none}
+.spotgrip::after,.lyrgrip::after{content:"";position:absolute;background:#ffffff30;transition:background .15s}
+.spotgrip:hover::after,.lyrgrip:hover::after,.spotgrip:focus-visible::after,.lyrgrip:focus-visible::after,body.sizing .spotgrip::after{background:var(--red2)}
+.spotgrip:focus-visible,.lyrgrip:focus-visible{outline:none}
+.spotgrip{left:-14px;top:0;bottom:0;width:14px;cursor:ew-resize}.spotgrip::after{left:6px;top:50%;width:3px;height:46px;margin-top:-23px}
+.lyrgrip{left:0;right:0;bottom:-16px;height:14px;cursor:ns-resize}.lyrgrip::after{top:6px;left:50%;height:3px;width:46px;margin-left:-23px}
+body.sizing{user-select:none;-webkit-user-select:none}
 @media (min-width:1400px){
-  body.spot-on[data-view=log] main{max-width:1640px}
-  body.spot-on #v-log{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(260px,.78fr)}
-  body.spot-on #spotCol{display:flex}
+  body.spot-on[data-view=log] main{max-width:calc(1340px + var(--spotw,300px))}
+  body.spot-on #v-log{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) var(--spotw,300px)}
+  #spotFind{display:none}
 }
 .spot{display:grid;gap:14px}
 .spothead{display:flex;align-items:center;gap:10px}
@@ -577,5 +584,61 @@ button.sk:hover{border-color:var(--red2);background:color-mix(in srgb,var(--red)
 .spotbtn.play .i-pause{display:none}.spot.playing .spotbtn.play .i-pause{display:inline}.spot.playing .spotbtn.play .i-play{display:none}
 .spotempty{display:grid;gap:12px;justify-items:start;padding:6px 0 2px}
 .spotempty p{margin:0;color:var(--mute);font-size:15px}
+.spottools{display:flex;gap:2px}.spotlive+.spottools{margin-left:0}.spotlive[hidden]+.spottools{margin-left:auto}
+.spotsearch input{width:100%;min-height:38px;padding:6px 12px;font-size:14px;border:1px solid #ffffff22;background:#08090acc;color:var(--ink)}
+.spotvol{display:flex;align-items:center;gap:8px}
+.spotvol[hidden],.spotsearch[hidden],.spotlyr[hidden]{display:none}
+.spotvol .spotbtn{flex:none}
+.spotvol span{flex:none;width:26px;text-align:right;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.spotvol .v-off,.spotvol.muted .v-on{display:none}.spotvol.muted .v-off{display:inline}
+.spotvol input{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:18px;margin:0;background:none}
+.spotvol input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--red2) var(--v,50%),#ffffff1f var(--v,50%))}
+.spotvol input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:var(--ink);border:0}
+.spotvol input:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+/* lyrics */
+.spotlyr{position:relative;border-top:1px solid var(--line);padding-top:12px}
+.lyrbox{position:relative;height:var(--spoth,260px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff2a transparent;font-size:16px;line-height:1.45}
+.lyrbox p,.lyrbox button{display:block;width:100%;margin:0;padding:4px 6px 4px 0;border:0;background:none;text-align:left;font:inherit;color:var(--mute);overflow-wrap:anywhere;transition:color .25s}
+.lyrbox button{cursor:var(--cur-pt,pointer)}.lyrbox button:hover{color:var(--ink)}
+.lyrbox.synced::before,.lyrbox.synced::after{content:"";display:block;height:38%}
+.lyrbox .now,.lyrbox .now:hover{color:var(--ink);text-shadow:0 0 18px color-mix(in srgb,var(--red2) 70%,transparent)}
+.lyrbox.plain p{color:#cfc7bd}
+.lyrbox.note{height:auto;color:var(--mute);font-size:14px}
+.lyrsrc{margin:6px 0 0;font-size:11px;color:var(--mute)}.lyrsrc a{color:inherit}
+.lyrbox.note~.lyrgrip,.lyrbox.note~.lyrsrc{display:none}
+@container (max-width:270px){
+  .spotbtn{width:34px;height:34px}.spotbtn.sm{width:28px;height:32px}.spotbtn.play{width:44px;height:44px}.spotctl{gap:0}
+  .spotlive{font-size:0;gap:0}
+}
+@container (min-width:420px){
+  .spotmeta b{font-size:22px}.spotmeta span{font-size:16px}.spotctl{justify-content:center;gap:16px}.lyrbox{font-size:21px}
+}
+/* the bar */
+@media (max-width:1399.9px){
+  body.spot-on[data-view=log] main{padding-bottom:calc(var(--spotbar,90px) + 24px)}
+  body.spot-on[data-view=log] .toast{bottom:calc(var(--spotbar,90px) + 14px)}
+  .spotcol{position:fixed;z-index:4;left:var(--side);right:0;bottom:0}
+  .spotgrip{display:none}
+  .spotcol .spot{display:grid;grid-template-columns:52px minmax(120px,1fr) auto minmax(110px,170px) auto;grid-template-areas:"lyr lyr lyr lyr lyr" "find find find find find" "art meta ctl vol tools";align-items:center;gap:0 14px;padding:10px 16px;background:#0b0c0ef2;border-width:1px 0 0;animation:none}
+  .spotbody,.spothead{display:contents}
+  .spotbody[hidden],.spothead h3,.spotlive,.spottimes{display:none}
+  .spotart{grid-area:art;width:52px}
+  .spotmeta{grid-area:meta}.spotmeta b{font-size:15px}.spotmeta span{font-size:13px}
+  .spotctl{grid-area:ctl;gap:2px}.spotbtn.play{width:44px;height:44px;margin:0 4px}
+  .spotvol{grid-area:vol}.spotvol span{display:none}
+  .spottools{grid-area:tools}
+  .spotbar{position:absolute;left:0;right:0;top:-1px;height:4px}.spotbar:not(.fixed):hover{height:7px;margin:-3px 0 0}
+  .spotempty{grid-area:art/art/vol/vol;display:flex;align-items:center;gap:14px;padding:4px 0}
+  .spotempty[hidden]{display:none}
+  .spotsearch{grid-area:find;display:none;padding-bottom:10px}.spot.searching .spotsearch:not([hidden]){display:block}
+  .spotlyr{grid-area:lyr;border:0;padding:6px 0 12px}
+  .lyrbox{height:min(var(--spoth,140px),50vh);font-size:18px}
+  .lyrgrip{bottom:auto;top:-10px}
+}
+@media (max-width:860px){
+  .spotcol{left:0}
+  .spotcol .spot{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"lyr lyr lyr" "find find find" "art meta tools" "ctl ctl ctl";gap:4px 12px;padding:10px 14px}
+  .spotart{width:44px}.spotctl{justify-content:center}.spotvol{display:none}
+}
 .wsub{margin:0;text-align:center;color:var(--mute);font-size:15px;line-height:1.5}
 .wspotrow{justify-content:center;gap:10px}

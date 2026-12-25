@@ -58,6 +58,26 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     const s = L.normState({ settings: { spotify: true, spotifyAsked: true } }).settings; assert.strictEqual(s.spotify, true); assert.strictEqual(s.spotifyAsked, true);
     assert.strictEqual(L.normState({ settings: { spotify: 'yes' } }).settings.spotify, false);
   });
+  await t('Spotify panel: lyrics are off until switched on; a dragged size is kept within limits', () => {
+    const d = L.normState({}).settings; assert.strictEqual(d.spotLyrics, false); assert.strictEqual(d.spotW, 0);
+    const s = L.normState({ settings: { spotLyrics: true, spotW: 412.6, spotH: 5000 } }).settings;
+    assert.strictEqual(s.spotLyrics, true); assert.strictEqual(s.spotW, 413); assert.strictEqual(s.spotH, 900);
+    assert.strictEqual(L.normState({ settings: { spotW: 'wide', spotH: -4 } }).settings.spotW, 0);
+  });
+  await t('lyrics: timed lines, titles, the right version of a song, and nothing asked twice', async () => {
+    const Y = require('../src/core/lyrics');
+    assert.deepStrictEqual(Y.parseLrc('[ar:X]\n[00:12.50]second\n[00:01.2][00:20]twice\n[00:15]\nno time'), [{ t: 1200, text: 'twice' }, { t: 12500, text: 'second' }, { t: 15000, text: '' }, { t: 20000, text: 'twice' }]);
+    assert.strictEqual(Y.plainTitle('Song Name (feat. Someone) - 2011 Remaster'), 'Song Name'); assert.strictEqual(Y.plainTitle('Self - Control'), 'Self - Control');
+    const song = { title: 'Fog', artist: 'Band, Guest', album: 'A', len: 200000 };
+    const rows = [{ trackName: 'Fog', artistName: 'Other', duration: 200, syncedLyrics: '[00:01]wrong artist' }, { trackName: 'Fog', artistName: 'Band', duration: 320, syncedLyrics: '[00:01]live cut' }, { trackName: 'Fog', artistName: 'Band', duration: 201, syncedLyrics: '[00:01]right' }];
+    assert.strictEqual(Y.pick(rows, song).duration, 201);
+    assert.strictEqual(Y.shape({ duration: 320, syncedLyrics: '[00:01]live cut', plainLyrics: 'words' }, song).kind, 'plain', 'times from another cut are not used');
+    const urls = [], y = new Y.Lyrics(async u => { urls.push(u); return u.includes('/get?') ? { ok: false, status: 404 } : { ok: true, status: 200, json: async () => rows }; });
+    const r = await y.find(song); assert.strictEqual(r.kind, 'synced'); assert.strictEqual(r.lines[0].text, 'right');
+    await y.find(song); assert.strictEqual(urls.length, 2); assert.ok(urls.every(u => u.startsWith('https://lrclib.net/api/')));
+    let n = 0; const busy = new Y.Lyrics(async () => { n++; return { ok: false, status: 429, retryAfter: 60 }; });
+    await assert.rejects(busy.find(song)); await assert.rejects(busy.find(song)); assert.strictEqual(n, 1, 'waits when LRCLIB says so');
+  });
   await t('saved choices survive a restart or update: Streaks sort and hidden tips', () => {
     const s = L.normState({ settings: { skSort: 'best', hideSug: { goal: true, next: true, bogus: true, today: 'yes' } } });
     assert.strictEqual(s.settings.skSort, 'best');

@@ -37,8 +37,9 @@
       onData: f => ls.push(f),
       // the website demo can show the Spotify panel with a made-up song
       mediaWatch: on => { const n = window.__uroPreviewSpotify; if (on && n) setTimeout(() => ms.forEach(f => f({ ...n, posAt: Date.now() })), 50); return ok(); },
-      mediaCmd: (a, v) => { const n = window.__uroPreviewSpotify; if (!n) return ok(); if (a === 'toggle') n.playing = !n.playing; if (a === 'shuffle') n.shuffle = v; if (a === 'repeat') n.repeat = v; if (a === 'seek') n.pos = +v; setTimeout(() => ms.forEach(f => f({ ...n, posAt: Date.now() })), 120); return ok(); },
-      mediaOpen: () => ok(),
+      mediaCmd: (a, v) => { const n = window.__uroPreviewSpotify; if (!n) return ok(); if (a === 'toggle') n.playing = !n.playing; if (a === 'shuffle') n.shuffle = v; if (a === 'repeat') n.repeat = v; if (a === 'seek') n.pos = +v; if (a === 'volume') { n.volume = +v; return ok(); } setTimeout(() => ms.forEach(f => f({ ...n, posAt: Date.now() })), 120); return ok(); },
+      mediaOpen: () => ok(), mediaSearch: () => ok(),
+      mediaLyrics: () => ok({ ok: true, ...(window.__uroPreviewLyrics || { kind: 'none' }) }),
       onMedia: f => ms.push(f)
     };
   }
@@ -556,16 +557,16 @@
   }
 
 
-  /* ---------- Spotify panel: right side of the Log page (wide windows), read from the Spotify app ----------
-     The desktop app reads Spotify through the computer's own media controls and sends "now playing" here
-     (api.onMedia). It only looks while the panel is on screen. */
-  let spot = null, spotWatching = false, spotTick = null, spotBusy = false;
+  /* ---------- Spotify panel on the Log page: a column on the right in a wide window, a bar at the bottom in a
+     smaller one. The desktop app reads Spotify through the computer's own media controls and sends "now playing"
+     here (api.onMedia). It only looks while the panel is on screen. ---------- */
+  let spot = null, spotWatching = false, spotTick = null, spotBusy = false, volHold = 0, volBack = 50;
   const spotWide = matchMedia('(min-width: 1400px)');
   const spotEnabled = () => !!(data && data.spotify && st().settings.spotify);
   const mmss = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const spotPos = () => !spot || spot.state !== 'on' ? 0 : Math.min(spot.len || Infinity, spot.pos + (spot.playing ? Math.max(0, Date.now() - spot.posAt) : 0));
   function spotWatch() {
-    const want = spotEnabled() && view === 'log' && spotWide.matches && !document.hidden;
+    const want = spotEnabled() && view === 'log' && !document.hidden;
     if (want !== spotWatching) { spotWatching = want; api.mediaWatch && api.mediaWatch(want); }
   }
   function renderSpot() {
@@ -574,27 +575,37 @@
     $('#spotCol').hidden = !on;
     spotWatch();
     if (!on) return;
-    const s = spot, live = s && s.state === 'on';
+    const s = spot, live = s && s.state === 'on', set = st().settings;
+    if (!sizing) spotSize(set.spotW, set.spotH);
     $('#spotOn').hidden = !live; $('#spotOff').hidden = live;
-    $('#spot').classList.toggle('playing', !!(live && s.playing));
+    $('#spot').classList.toggle('playing', !!(live && s.playing)); $('#spot').classList.toggle('idle', !live);
     $('#spotLive').hidden = !(live && s.playing);
+    $('#spotLyr').setAttribute('aria-pressed', set.spotLyrics); $('#spotLyr').title = set.spotLyrics ? 'Hide lyrics' : 'Lyrics';
+    const none = !live && (s ? s.state : (data.spotify.installed ? 'idle' : 'none')) === 'none';
+    $('#spotFind').hidden = $('#spotSearch').hidden = none;
     if (!live) {
-      const none = (s ? s.state : (data.spotify.installed ? 'idle' : 'none')) === 'none';
+      $('#spotLyrics').hidden = true;
       $('#spotMsg').textContent = !s && data.spotify.installed ? 'Looking for Spotify…' : none ? 'Spotify isn\'t installed on this computer.' : 'Nothing playing in Spotify.';
       $('#spotOpen').textContent = none ? 'Get Spotify' : 'Open Spotify'; $('#spotOpen').dataset.get = none ? '1' : '';
       clearInterval(spotTick); spotTick = null; return;
     }
     if ($('#spotTitle').textContent !== s.title) { $('#spotTitle').textContent = s.title || 'Unknown song'; $('#spotTitle').title = s.title; }
     if ($('#spotArtist').textContent !== s.artist) { $('#spotArtist').textContent = s.artist; $('#spotArtist').title = s.artist + (s.album ? ' · ' + s.album : ''); }
-    const img = $('#spotImg');
-    if ((img.dataset.src || '') !== (s.art || '')) { img.dataset.src = s.art || ''; if (s.art) { img.src = s.art; } else img.removeAttribute('src'); img.hidden = !s.art; }
+    const img = $('#spotImg'), art = s.art || '';
+    if ((img.dataset.src || '') !== art) { img.dataset.src = art; if (!art) { img.removeAttribute('src'); img.hidden = true; } else plainCover(art).then(src => { if (img.dataset.src === art) { img.src = src; img.hidden = false; } }); }
     $('#spotPlay').title = s.playing ? 'Pause' : 'Play';
     $('#spotShuffle').hidden = s.shuffle == null; $('#spotShuffle').setAttribute('aria-pressed', !!s.shuffle);
     $('#spotRepeat').hidden = s.repeat == null; $('#spotRepeat').setAttribute('aria-pressed', !!s.repeat && s.repeat !== 'none');
     $('#spotOne').hidden = s.repeat !== 'track'; $('#spotRepeat').title = { track: 'Repeat: this song', list: 'Repeat: on' }[s.repeat] || 'Repeat: off';
     $('#spotBar').classList.toggle('fixed', !s.canSeek || !s.len);
+    $('#spotVol').hidden = s.volume == null;
+    if (s.volume != null) {
+      const r = $('#spotVolR'); if (+r.value !== s.volume) r.value = s.volume;
+      r.style.setProperty('--v', s.volume + '%'); $('#spotVolN').textContent = s.volume; $('#spotVol').classList.toggle('muted', !s.volume); $('#spotMute').title = s.volume ? 'Mute Spotify' : 'Unmute Spotify';
+    }
+    lyricsFor(s, set.spotLyrics);
     spotProgress();
-    if (s.playing && !spotTick) spotTick = setInterval(spotProgress, 500);
+    if (s.playing && !spotTick) spotTick = setInterval(spotProgress, 250);
     if (!s.playing && spotTick) { clearInterval(spotTick); spotTick = null; }
   }
   function spotProgress() {
@@ -603,8 +614,13 @@
     $('#spotFill').style.width = len ? Math.min(100, p / len * 100) + '%' : '0';
     $('#spotPos').textContent = mmss(p); $('#spotLen').textContent = len ? mmss(len) : '–:––';
     $('#spotBar').setAttribute('aria-valuemax', String(Math.round(len / 1000))); $('#spotBar').setAttribute('aria-valuenow', String(Math.round(p / 1000)));
+    lyricsAt(p);
   }
-  if (api.onMedia) api.onMedia((s, err) => { if (err) { if (spotBusy) toast(err); return; } spot = s; if (data) renderSpot(); });
+  if (api.onMedia) api.onMedia((s, err) => {
+    if (err) { if (spotBusy) toast(err); return; }
+    if (spot && s.volume != null && Date.now() < volHold) s.volume = spot.volume; // the slider is being moved: don't jump back
+    spot = s; if (data) renderSpot();
+  });
   spotWide.addEventListener('change', () => data && renderSpot());
   document.addEventListener('visibilitychange', () => data && spotWatch());
   function spotCmd(action, value, local) {
@@ -618,13 +634,115 @@
   $('#spotPrev').onclick = () => spotCmd('prev');
   $('#spotShuffle').onclick = () => spotCmd('shuffle', !spot.shuffle, s => { s.shuffle = !s.shuffle; });
   $('#spotRepeat').onclick = () => { const n = { none: 'list', list: 'track', track: 'none' }[spot.repeat] || 'list'; spotCmd('repeat', n, s => { s.repeat = n; }); };
-  const spotSeek = frac => { if (!spot.canSeek || !spot.len) return; const ms = Math.round(Math.max(0, Math.min(1, frac)) * spot.len); spotCmd('seek', ms, s => { s.pos = ms; s.posAt = Date.now(); }); };
+  const spotGo = ms => spotCmd('seek', ms, s => { s.pos = ms; s.posAt = Date.now(); });
+  const spotSeek = frac => { if (spot.canSeek && spot.len) spotGo(Math.round(Math.max(0, Math.min(1, frac)) * spot.len)); };
   $('#spotBar').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); spotSeek((e.clientX - r.left) / r.width); });
   $('#spotBar').addEventListener('keydown', e => { if (!spot || !spot.len) return; const d = e.key === 'ArrowRight' ? 10000 : e.key === 'ArrowLeft' ? -10000 : 0; if (d) { e.preventDefault(); spotSeek((spotPos() + d) / spot.len); } });
   $('#spotOpen').onclick = () => { if ($('#spotOpen').dataset.get) api.openExternal('https://www.spotify.com/download/'); else if (api.mediaOpen) api.mediaOpen().then(r => { if (r && r.ok === false && r.error) toast(r.error); }); };
   $('#spotSet').onchange = e => setState(s => { s.settings.spotify = e.target.checked; s.settings.spotifyAsked = true; });
-  $('#wSpotYes').onclick = () => { setState(s => { s.settings.spotify = true; s.settings.spotifyAsked = true; }); toast(spotWide.matches ? 'Spotify is on the right of the Log page' : 'Spotify shows on the Log page when the window is wide, like full screen'); };
+  $('#wSpotYes').onclick = () => { setState(s => { s.settings.spotify = true; s.settings.spotifyAsked = true; }); toast(spotWide.matches ? 'Spotify is on the right of the Log page' : 'Spotify is at the bottom of the Log page'); };
   $('#wSpotNo').onclick = () => setState(s => { s.settings.spotify = false; s.settings.spotifyAsked = true; });
+
+  /* volume: Spotify's own, not the computer's */
+  let volTimer = null, volNext = null;
+  function spotVolume(v) {
+    volHold = Date.now() + 1500; volNext = v; spot.volume = v; if (v) volBack = v; renderSpot();
+    if (!volTimer) (function send() { if (volNext == null) { volTimer = null; return; } spotCmd('volume', volNext); volNext = null; volTimer = setTimeout(send, 80); })(); // while dragging: at most 12 a second
+  }
+  $('#spotVolR').addEventListener('input', e => { if (spot && spot.volume != null) spotVolume(+e.target.value); });
+  $('#spotMute').onclick = () => { if (spot && spot.volume != null) { if (spot.volume) { volBack = spot.volume; spotVolume(0); } else spotVolume(volBack || 50); } };
+
+  /* search: opens in the Spotify app */
+  $('#spotFind').onclick = () => { const on = $('#spot').classList.toggle('searching'); $('#spotFind').setAttribute('aria-pressed', on); if (on) $('#spotQ').focus(); };
+  $('#spotSearch').addEventListener('submit', e => {
+    e.preventDefault(); const q = $('#spotQ').value.trim(); if (!q || !api.mediaSearch) return;
+    api.mediaSearch(q).then(r => { if (r && r.ok === false) toast(r.error || 'Couldn\'t open Spotify'); else { $('#spotQ').value = ''; $('#spot').classList.remove('searching'); $('#spotFind').setAttribute('aria-pressed', false); toast('Opened in Spotify'); } });
+  });
+
+  /* Windows gets the cover from Spotify shrunk into a square with Spotify's logo printed underneath. When a picture
+     has that frame (plain strips left and right, plain corners below), only the cover inside it is shown. */
+  const covers = new Map();
+  function plainCover(src) {
+    if (!src.startsWith('data:')) return Promise.resolve(src);
+    if (!covers.has(src)) {
+      if (covers.size > 12) covers.delete(covers.keys().next().value);
+      covers.set(src, new Promise(done => {
+        const im = new Image(); im.onerror = () => done(src);
+        im.onload = () => {
+          try {
+            const w = im.naturalWidth, h = im.naturalHeight; if (w !== h || w < 100) return done(src);
+            const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 100; x.drawImage(im, 0, 0, 100, 100);
+            const px = x.getImageData(0, 0, 100, 100).data, at = (i, j) => (j * 100 + i) * 4, z = at(1, 1);
+            const plain = (x0, x1, y0, y1) => { for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const p = at(i, j); if (px[p + 3] < 12 && px[z + 3] < 12) continue; for (let k = 0; k < 4; k++) if (Math.abs(px[p + k] - px[z + k]) > 10) return false; } return true; };
+            if (!plain(0, 10, 0, 100) || !plain(90, 100, 0, 100) || plain(11, 89, 0, 100) || plain(11, 89, 80, 100)) return done(src); // no frame, or nothing printed below
+            const side = Math.round(w * .78); c.width = c.height = side; x.drawImage(im, Math.round(w * .11), 0, side, side, 0, 0, side, side); done(c.toDataURL('image/png'));
+          } catch (_) { done(src); }
+        };
+        im.src = src;
+      }));
+    }
+    return covers.get(src);
+  }
+
+  /* lyrics (LRCLIB), only when switched on: timed lines follow the song, click one to jump there */
+  let lyr = { key: '', kind: '', lines: [] }, lyrLine = -1, lyrTimer = null, lyrHands = 0;
+  function lyricsFor(s, on) {
+    const box = $('#lyrBox'); $('#spotLyrics').hidden = !on;
+    if (!on) { lyr = { key: '', kind: '', lines: [] }; clearTimeout(lyrTimer); return; }
+    const key = [s.title, s.artist, s.album, Math.round((s.len || 0) / 1000)].join('\u0001'); if (key === lyr.key) return;
+    lyr = { key, kind: 'wait', lines: [] }; lyrLine = -1; box.className = 'lyrbox note'; box.textContent = 'Looking for lyrics…'; box.scrollTop = 0;
+    clearTimeout(lyrTimer);
+    lyrTimer = setTimeout(() => { // a moment, so skipping through songs doesn't ask for each one
+      if (!api.mediaLyrics) return;
+      api.mediaLyrics({ title: s.title, artist: s.artist, album: s.album, len: s.len }).then(r => {
+        if (lyr.key !== key) return;
+        lyr.kind = r.ok ? r.kind : 'error'; lyr.lines = r.lines || [];
+        const note = { none: 'No lyrics for this song.', off: '', instrumental: 'Instrumental.', error: 'Couldn\'t reach LRCLIB for lyrics.' }[lyr.kind];
+        box.className = 'lyrbox ' + (note != null ? 'note' : lyr.kind);
+        if (note != null) { box.textContent = note; return; }
+        const go = lyr.kind === 'synced' && spot && spot.canSeek;
+        box.innerHTML = lyr.lines.map((l, i) => go && l.text ? `<button type="button" data-ly="${i}">${esc(l.text)}</button>` : `<p${lyr.kind === 'synced' ? ` data-ly="${i}"` : ''}>${esc(l.text) || (lyr.kind === 'synced' ? '♪' : '&nbsp;')}</p>`).join('');
+        lyricsAt(spotPos());
+      });
+    }, 500);
+  }
+  function lyricsAt(p) {
+    if (lyr.kind !== 'synced') return;
+    let i = -1; while (i + 1 < lyr.lines.length && lyr.lines[i + 1].t <= p + 200) i++;
+    if (i === lyrLine) return; lyrLine = i;
+    const box = $('#lyrBox'), old = box.querySelector('.now'), now = box.querySelector(`[data-ly="${i}"]`);
+    if (old) old.classList.remove('now'); if (now) now.classList.add('now');
+    if (Date.now() - lyrHands < 4000) return; // you scrolled: let you read
+    box.scrollTo({ top: now ? now.offsetTop - (box.clientHeight - now.offsetHeight) / 2 : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  for (const ev of ['wheel', 'pointerdown', 'keydown']) $('#lyrBox').addEventListener(ev, () => { lyrHands = Date.now(); }, { passive: true });
+  $('#lyrBox').addEventListener('click', e => { const b = e.target.closest('button[data-ly]'); if (b && lyr.lines[+b.dataset.ly]) { lyrHands = 0; spotGo(lyr.lines[+b.dataset.ly].t); } });
+  function setLyrics(on) { setState(s => { s.settings.spotLyrics = on; }); if (on) toast('Lyrics on. Uro sends the song\'s title and artist to lrclib.net'); }
+  $('#spotLyr').onclick = () => setLyrics(!st().settings.spotLyrics);
+  $('#lyrSet').onchange = e => setLyrics(e.target.checked);
+
+  /* resizing: the left edge for the width, the bottom of the lyrics for their height; remembered */
+  let sizing = false;
+  const SPOT_W = 300, SPOT_H = 260;
+  const spotMaxW = () => Math.max(260, Math.min(720, $('#v-log').clientWidth - 32 - 640)); // the log and the ring keep their room
+  function spotSize(w, h) { const b = document.body.style; b.setProperty('--spotw', Math.min(w || SPOT_W, spotMaxW()) + 'px'); if (h) b.setProperty('--spoth', h + 'px'); else b.removeProperty('--spoth'); }
+  function grip(el, prop, start, clamp, delta) {
+    const save = v => setState(s => { s.settings[prop] = v; });
+    const show = v => spotSize(prop === 'spotW' ? v : st().settings.spotW, prop === 'spotH' ? v : st().settings.spotH);
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return; e.preventDefault(); el.setPointerCapture(e.pointerId); sizing = true; document.body.classList.add('sizing');
+      const from = start(), x = e.clientX, y = e.clientY; let v = from;
+      const move = m => { v = clamp(from + delta(m.clientX - x, m.clientY - y)); show(v); };
+      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); sizing = false; document.body.classList.remove('sizing'); if (v !== from) save(v); };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('dblclick', () => save(0));
+    el.addEventListener('keydown', e => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (d && delta(...d)) { e.preventDefault(); save(clamp(start() + delta(...d))); } });
+  }
+  grip($('#spotGrip'), 'spotW', () => $('#spotCol').offsetWidth, v => Math.round(Math.max(220, Math.min(spotMaxW(), v))), dx => -dx);
+  grip($('#lyrGrip'), 'spotH', () => $('#lyrBox').offsetHeight, v => Math.round(Math.max(110, Math.min(900, v))), (dx, dy) => spotWide.matches ? dy : -dy);
+  addEventListener('resize', () => { if (spotEnabled() && !sizing) spotSize(st().settings.spotW, st().settings.spotH); });
+  if ('ResizeObserver' in window) new ResizeObserver(() => document.body.style.setProperty('--spotbar', $('#spotCol').offsetHeight + 'px')).observe($('#spotCol')); // the page ends above the bar
 
   /* ---------- overlay, connections ---------- */
   function renderOverlay() {
@@ -650,7 +768,7 @@
     $('#usageOn').checked = s.usage; $('#usageCard').hidden = !data.usageOn;
     $('#pcCard').hidden = typeof data.startup !== 'boolean'; // only in the desktop app
     $('#startupOn').checked = !!data.startup; $('#trayOn').checked = s.tray !== false;
-    $('#spotCard').hidden = !data.spotify; $('#spotSet').checked = !!s.spotify; // the desktop app only
+    $('#spotCard').hidden = !data.spotify; $('#spotSet').checked = !!s.spotify; $('#lyrSet').checked = !!s.spotLyrics; // the desktop app only
   }
 
   function render() {
