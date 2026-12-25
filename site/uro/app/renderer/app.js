@@ -562,6 +562,7 @@
      here (api.onMedia). It only looks while the panel is on screen. ---------- */
   let spot = null, spotWatching = false, spotTick = null, spotBusy = false, volHold = 0, volBack = 50;
   const spotWide = matchMedia('(min-width: 1400px)');
+  const spotBar = () => !spotWide.matches || st().settings.spotPlace === 'bar';
   const spotEnabled = () => !!(data && data.spotify && st().settings.spotify);
   const mmss = ms => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const spotPos = () => !spot || spot.state !== 'on' ? 0 : Math.min(spot.len || Infinity, spot.pos + (spot.playing ? Math.max(0, Date.now() - spot.posAt) : 0));
@@ -571,12 +572,14 @@
   }
   function renderSpot() {
     const on = spotEnabled();
-    document.body.classList.toggle('spot-on', on);
+    document.body.classList.toggle('spot-on', on); document.body.classList.toggle('spot-bar', on && spotBar());
     $('#spotCol').hidden = !on;
     spotWatch();
     if (!on) return;
     const s = spot, live = s && s.state === 'on', set = st().settings;
     if (!sizing) spotSize(set.spotW, set.spotH);
+    document.body.style.setProperty('--lyrsize', set.spotText / 100);
+    $('#spotMove').hidden = !spotWide.matches; $('#spotMove').title = spotBar() ? 'Move to the right side' : 'Move to the bottom';
     $('#spotOn').hidden = !live; $('#spotOff').hidden = live;
     $('#spot').classList.toggle('playing', !!(live && s.playing)); $('#spot').classList.toggle('idle', !live);
     $('#spotLive').hidden = !(live && s.playing);
@@ -640,7 +643,7 @@
   $('#spotBar').addEventListener('keydown', e => { if (!spot || !spot.len) return; const d = e.key === 'ArrowRight' ? 10000 : e.key === 'ArrowLeft' ? -10000 : 0; if (d) { e.preventDefault(); spotSeek((spotPos() + d) / spot.len); } });
   $('#spotOpen').onclick = () => { if ($('#spotOpen').dataset.get) api.openExternal('https://www.spotify.com/download/'); else if (api.mediaOpen) api.mediaOpen().then(r => { if (r && r.ok === false && r.error) toast(r.error); }); };
   $('#spotSet').onchange = e => setState(s => { s.settings.spotify = e.target.checked; s.settings.spotifyAsked = true; });
-  $('#wSpotYes').onclick = () => { setState(s => { s.settings.spotify = true; s.settings.spotifyAsked = true; }); toast(spotWide.matches ? 'Spotify is on the right of the Log page' : 'Spotify is at the bottom of the Log page'); };
+  $('#wSpotYes').onclick = () => { setState(s => { s.settings.spotify = true; s.settings.spotifyAsked = true; }); toast(spotBar() ? 'Spotify is at the bottom of the Log page' : 'Spotify is on the right of the Log page'); };
   $('#wSpotNo').onclick = () => setState(s => { s.settings.spotify = false; s.settings.spotifyAsked = true; });
 
   /* volume: Spotify's own, not the computer's */
@@ -721,6 +724,10 @@
   $('#spotLyr').onclick = () => setLyrics(!st().settings.spotLyrics);
   $('#lyrSet').onchange = e => setLyrics(e.target.checked);
 
+  const lyrText = d => setState(s => { s.settings.spotText += d; });
+  $('#lyrLess').onclick = () => lyrText(-10); $('#lyrMore').onclick = () => lyrText(10);
+  $('#spotMove').onclick = () => setState(s => { s.settings.spotPlace = s.settings.spotPlace === 'bar' ? 'side' : 'bar'; });
+
   /* resizing: the left edge for the width, the bottom of the lyrics for their height; remembered */
   let sizing = false;
   const SPOT_W = 300, SPOT_H = 260;
@@ -740,7 +747,7 @@
     el.addEventListener('keydown', e => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (d && delta(...d)) { e.preventDefault(); save(clamp(start() + delta(...d))); } });
   }
   grip($('#spotGrip'), 'spotW', () => $('#spotCol').offsetWidth, v => Math.round(Math.max(220, Math.min(spotMaxW(), v))), dx => -dx);
-  grip($('#lyrGrip'), 'spotH', () => $('#lyrBox').offsetHeight, v => Math.round(Math.max(110, Math.min(900, v))), (dx, dy) => spotWide.matches ? dy : -dy);
+  grip($('#lyrGrip'), 'spotH', () => $('#lyrBox').offsetHeight, v => Math.round(Math.max(110, Math.min(900, v))), (dx, dy) => spotBar() ? -dy : dy);
   addEventListener('resize', () => { if (spotEnabled() && !sizing) spotSize(st().settings.spotW, st().settings.spotH); });
   if ('ResizeObserver' in window) new ResizeObserver(() => document.body.style.setProperty('--spotbar', $('#spotCol').offsetHeight + 'px')).observe($('#spotCol')); // the page ends above the bar
 
