@@ -274,6 +274,7 @@ How the channel notifications work: YouTube uploads come from the channel's publ
 - **Your name:** asked on first launch, before the theme; shown as "Good morning / afternoon / evening, name" from your computer's clock. Change it in the Theme tab.
 - **Character picker:** a popup with portraits and search (Enter picks the first match).
 - **Cursor:** shaped and coloured after your main: a sharp blade for killer mains, rounded for survivor mains, Wesker red and gold by default, Uroboros red in Uroboros mode.
+- **Uro in the browser** (`/uro/web/`) is the app's own window and core with `web/uro-web.js` in place of the Rust side, so it follows the app. Codes, game data and the Shrine come from the `data` branch, refreshed hourly by `.github/workflows/data.yml`.
 - Ads: put your AdSense publisher ID and ad unit IDs in `site/js/ads.js` and rebuild; nothing is loaded until then. `npm run site` also writes `sitemap.xml`, `robots.txt` and (with ads on) `ads.txt`.
 - The website is React: pages live in `web/` (`Home.jsx`, `Uro.jsx`, `Download.jsx`, shared parts in `ui.jsx` and `Layout.jsx`). `npm run site` refreshes the live demo from the app and prerenders every page into `site/` (static HTML that React then takes over in the browser). Upload the `site` folder as before.
 

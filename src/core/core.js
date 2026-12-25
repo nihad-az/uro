@@ -148,6 +148,7 @@
       catch (e) { return { ok: false, error: 'Couldn\'t save the backup: ' + (e.message || e) }; }
     }
     async function autoBackup() {
+      if (info.web) return; // in a browser a backup is a download, so only when asked
       const b = store.data.backup;
       if (store.data.matches.length && (!b || Date.now() - b.t > DAY || b.count !== store.data.matches.length && Date.now() - b.t > DAY / 4)) { await makeBackup('daily'); broadcast(); }
     }
@@ -170,7 +171,7 @@
             the portable .exe and the .deb get "Uro X is out" with a link to the download page ---- */
     let updBusy = false;
     async function checkUpdates() {
-      if (updBusy || (updateState && updateState.state === 'ready')) return;
+      if (info.web || updBusy || (updateState && updateState.state === 'ready')) return;
       updBusy = true;
       try {
         if (info.installKind === 'nsis' || info.installKind === 'appimage') {

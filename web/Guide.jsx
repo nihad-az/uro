@@ -19,7 +19,7 @@ export default function Guide() {
         <h2>2. Keep a streak per character</h2>
         <p>Twenty wins on The Nurse and twenty on The Trapper are different things. Tracking each killer and survivor separately tells you who you’re really good with, and one bad trial on a new character doesn’t wipe out the rest.</p>
         <h2>3. Log the trial right away</h2>
-        <p>Streaks get lost to “was that 11 or 12?”. Log while the scoreboard is still up. In <a href={pre + 'uro/web/'}>Uro in your browser</a> that’s one click. In the app it’s Ctrl+Alt+0 to 4 for kills, or E and D for escaped and died, without leaving the game.</p>
+        <p>Streaks get lost to “was that 11 or 12?”. Log while the scoreboard is still up. In <a href={pre + 'uro/web/'}>Uro in your browser</a> that’s one click or one key. In the app it’s Ctrl+Alt+0 to 4 for kills, or E and D for escaped and died, without leaving the game.</p>
       </section>
       <Ad slot="read" />
       <section className="card stack gap">

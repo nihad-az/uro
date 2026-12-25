@@ -1,0 +1,31 @@
+# Every hour: fresh codes, Shrine and game data for the browser version of Uro, on the "data" branch (always one commit).
+# GitHub switches scheduled workflows off after 60 days without activity in the repo; turn it back on under Actions.
+name: data
+on:
+  schedule:
+    - cron: '23 * * * *'
+  push:
+    branches: [main]
+    paths: ['scripts/web-data.js', '.github/workflows/data.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: data
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          mkdir -p /tmp/data
+          git fetch -q origin data && git archive FETCH_HEAD | tar x -C /tmp/data || true
+          node scripts/web-data.js /tmp/data
+          cd /tmp/data
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Data for Uro in the browser"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data

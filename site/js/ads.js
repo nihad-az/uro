@@ -6,6 +6,6 @@
    After changing this file: npm run site, then upload the site folder. The build also writes ads.txt.
    No ads are shown next to download buttons, in the live demo or in the Uro app. */
 window.URO_ADS = {
-  client: '',
+  client: 'ca-pub-7656281387501624',
   slots: { tool: '', read: '' }
 };

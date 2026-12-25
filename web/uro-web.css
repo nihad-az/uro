@@ -1,0 +1,8 @@
+/* Uro in the browser: the few things that differ from the app window (the rest is src/renderer/style.css) */
+.apponly{display:none!important}
+.webget{display:grid;gap:8px;margin:0 20px;text-align:center;font-size:13px}.webget .btn{display:flex;justify-content:center;text-decoration:none}.webget a:not(.btn){color:var(--mute)}.webget a:not(.btn):hover{color:var(--ink)}
+.webfoot{margin:34px 2px 0;padding-top:16px;border-top:1px solid var(--line);font-size:13px;line-height:1.6;color:var(--mute)}.webfoot h1{margin:0 0 4px;font:400 15px var(--body);letter-spacing:.04em;color:var(--ink)}.webfoot p{margin:0 0 4px;max-width:760px}.webfoot a{color:var(--gold2)}
+.ad{margin:26px 0 0;min-height:120px;text-align:center}.ad small{display:block;margin-bottom:4px;font-size:11px;letter-spacing:.12em;color:var(--mute)}
+@media (max-height:820px){.quote{display:none}.webget{margin-top:auto}}
+@media (max-width:860px){.webget{display:none}}
+@media (hover:none){[data-fold=hotkeys]{display:none}} /* no keyboard on a phone */

@@ -10,6 +10,10 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'src', 'renderer'), path.join(out, 'renderer'), { recursive: true });
 fs.cpSync(path.join(root, 'src', 'shared'), path.join(out, 'shared'), { recursive: true });
 
+// the browser version (site/uro/web, made by build-web.js) also needs the app's engine
+fs.cpSync(path.join(root, 'src', 'core'), path.join(out, 'core'), { recursive: true });
+fs.rmSync(path.join(out, 'core', 'tauri.js'));
+
 // demo data: sample codes (clearly marked, not real), queue times shaped like Dead by Queue's
 const feeds = fs.readFileSync(path.join(__dirname, 'site-demo-feeds.json'), 'utf8');
 const demo = fs.readFileSync(path.join(__dirname, 'site-demo.js'), 'utf8').replace('__FEEDS__', feeds);

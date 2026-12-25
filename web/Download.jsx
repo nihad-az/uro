@@ -48,7 +48,7 @@ const FEATS = [
 ];
 export const FAQ = [
   ['Is Uro free?', 'Yes. It’s a free fan project from the UroWesk channel.'],
-  ['Can I use it without installing anything?', 'Yes, there’s a small version in your browser at urowesk.com/uro/web. It has ads; the app has none and does a lot more.'],
+  ['Can I use it without installing anything?', 'Yes, Uro also runs in your browser at urowesk.com/uro/web. It’s the same tracker. The app adds hotkeys while you play, the OBS overlay, Steam sync and Spotify, and has no ads.'],
   ['Does it touch the game or my DBD account?', 'No. You log trials yourself (one click or a hotkey), adepts come from your public Steam achievements, and codes and queue times come from DBD Coupons and Dead by Queue.'],
   ['Does it work for console players?', 'Uro runs on your computer, so you can log console games by hand. Steam adept sync and the in-game hotkeys are for PC.'],
   ['Is there a Mac version?', 'No. Uro is for Windows and Linux. On Linux, DBD runs through Steam with Proton and Uro sits alongside it.'],
