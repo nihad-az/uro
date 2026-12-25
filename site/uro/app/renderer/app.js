@@ -127,7 +127,7 @@
     size = size || 'lg';
     if (!id || !api.portrait) return Promise.resolve(null);
     const c = pcache[size]; if (c[id]) return Promise.resolve(c[id]);
-    return api.portrait(id, size).then(u => { if (typeof u === 'string' && u.startsWith('data:image/')) { c[id] = u; return u; } return null; }, () => null);
+    return api.portrait(id, size).then(u => { if (typeof u === 'string' && /^(data:image\/|https:\/\/deadbydaylight\.wiki\.gg\/)/.test(u)) { c[id] = u; return u; } return null; }, () => null);
   }
 
   /* ---------- character portrait behind the ring (downloaded once from the DBD Wiki, then cached) ---------- */
