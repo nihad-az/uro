@@ -20,7 +20,8 @@
         name: '', nameAsked: false,
         notify: { video: true, live: true, shrine: true, update: true }, collapsed: {},
         custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' },
-        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false, spotLyrics: false, spotW: 0, spotH: 0, spotText: 100, spotPlace: 'side', bgMove: true
+        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false, spotLyrics: false, spotW: 0, spotH: 0, spotText: 100, spotPlace: 'side', bgMove: true,
+        pop: { on: 'yt', name: '', line: 'Enjoying the stream?', yt: 'Subscribe', tw: 'Follow', anim: 'slide', every: 10, stay: 8, mine: false, now: 0 } // the subscribe / follow animation for OBS
       },
       adepts: {}, challenges: [], active: null, build: null, steamInfo: null, redeemed: {}, imported: {}
     };
@@ -79,6 +80,7 @@
     o.settings.spotText = Number.isFinite(st.spotText) ? Math.min(220, Math.max(70, Math.round(st.spotText))) : 100; // lyrics text size, percent
     o.settings.spotPlace = st.spotPlace === 'bar' ? 'bar' : 'side'; // wide windows: a column on the right, or the slim bar at the bottom
     o.settings.bgMove = st.bgMove !== false; // the moving background
+    o.settings.pop = cleanPop(st.pop, d.settings.pop);
     o.settings.hideSug = {}; for (const [k, v] of Object.entries(obj(st.hideSug))) if (SUG_KEYS.includes(k) && v === true) o.settings.hideSug[k] = true; // hidden "For you" tips
     o.steamInfo = s.steamInfo && typeof s.steamInfo === 'object' ? s.steamInfo : null;
     // streaks people bring in from before Uro: per character, their record and the streak they're on (counted on from t)
@@ -309,11 +311,33 @@
   }
 
   /* ---------- the other OBS cards: /overlay?show=today, ?show=challenge, ?show=build ---------- */
-  const SHOWS = ['streak', 'today', 'challenge', 'build'];
+  const SHOWS = ['streak', 'today', 'challenge', 'build', 'subscribe'];
   function moreData(data) {
     const st = data.state, c = st.challenges.find(x => x.id === st.active), p = c && goalProgress(c, data);
     return { today: today(data.matches).map(m => [m.t, win(m, st) ? 1 : 0]), // with their times: the page itself starts a new day at midnight
-      goal: c ? { name: goalName(c), n: p.n, of: p.of, best: p.best, done: !!p.done, reset: c.reset, each: c.goal === 'each' } : null, build: st.build };
+      goal: c ? { name: goalName(c), n: p.n, of: p.of, best: p.best, done: !!p.done, reset: c.reset, each: c.goal === 'each' } : null, build: st.build, pop: st.settings.pop };
+  }
+
+  /* ---------- /overlay?show=subscribe: a small animation that asks viewers to subscribe or follow ----------
+     every = minutes between two, stay = seconds on screen, on = 'yt' | 'tw' | 'both' (they take turns), mine = Uro's colours
+     instead of the site's, now = changes when "Show it in OBS now" is pressed. It moves with CSS alone (overlay.css);
+     between two of them the page is empty, so it costs nothing. */
+  const POP = { every: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60], stay: [5, 8, 12], anim: ['slide', 'pop', 'drop'] };
+  function cleanPop(p, d) {
+    p = obj(p); const txt = (v, or, n) => v === undefined ? or : String(v).replace(/[<>]/g, '').slice(0, n), one = (list, v, or) => list.includes(v) ? v : or;
+    return { on: one(['yt', 'tw', 'both'], p.on, d.on), name: txt(p.name, d.name, 30), line: txt(p.line, d.line, 60), yt: txt(p.yt, d.yt, 20).trim() || d.yt, tw: txt(p.tw, d.tw, 20).trim() || d.tw,
+      anim: one(POP.anim, p.anim, d.anim), every: one(POP.every, +p.every, d.every), stay: one(POP.stay, +p.stay, d.stay), mine: p.mine === true, now: Number.isFinite(p.now) ? p.now : 0 };
+  }
+  const popSites = p => p.on === 'both' ? ['yt', 'tw'] : [p.on];
+  const PICS = { yt: '<rect x="2" y="5" width="20" height="14" rx="4.5" fill="currentColor"/><path d="m10 8.8 5.4 3.2-5.4 3.2z" fill="var(--c)"/>',
+    tw: '<path d="M4 4h16v11l-4 4h-3l-3 3v-3H4z" fill="currentColor"/><path d="M12 15.2 8.7 12a2.1 2.1 0 0 1 3.3-2.6A2.1 2.1 0 0 1 15.3 12z" fill="var(--c)"/>' };
+  /* hold: stay on screen at the end (the preview in the window) */
+  function popHTML(p, site, settings, hold) {
+    const pal = T.active(settings), done = { Subscribe: 'Subscribed', Follow: 'Following' }[p[site]] || 'Thank you', name = p.name.trim() || settings.name || (site === 'yt' ? 'YouTube' : 'Twitch');
+    const c = p.mine ? pal.a : site === 'yt' ? '#e0142b' : '#8344f0', font = p.mine && pal.font !== 'dbd' ? ' type' : '';
+    return `<div class="pop ${site} ${p.anim}${font}${hold ? ' hold' : ''}" style="--c:${c};--stay:${p.stay}s"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true">${PICS[site]}</svg></span>`
+      + `<span class="pt"><b>${esc(name)}</b>${p.line.trim() ? `<small>${esc(p.line)}</small>` : ''}</span><span class="pb"><i>${esc(p[site])}</i><i>${done}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></i></span>`
+      + `<svg class="pc" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v17l4.6-4.3 3 6.5 3.2-1.5-3-6.3h6.2z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></div>`;
   }
   /* The build on the Randomizer tab, only what the card shows: { role, char, item, addons, perks } of { k: icon key, n: name }. */
   function cleanBuild(b) {
@@ -397,6 +421,6 @@
   const SUG_KEYS = ['adept', 'goal', 'next', 'queue', 'codes', 'today'];
   const SUG_NAMES = { adept: 'Adept your main', goal: 'Streak goal', next: 'Next adept', queue: 'Queue time', codes: 'Codes to redeem', today: 'Today\'s score' };
 
-  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, played, stream, today, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, isGoal, goalName, goalProgress, stats, RANKED, SHOWS, moreData, cleanBuild, cardHTML, flow, gaugeSVG, overlayModel, overlayData, overlayHTML };
+  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, played, stream, today, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, isGoal, goalName, goalProgress, stats, RANKED, SHOWS, moreData, cleanBuild, cardHTML, POP, popSites, popHTML, flow, gaugeSVG, overlayModel, overlayData, overlayHTML };
   if (typeof module === 'object' && module.exports) module.exports = L; else root.UroLogic = L;
 })(typeof self !== 'undefined' ? self : this);

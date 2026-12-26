@@ -59,6 +59,7 @@ export const FAQ = [
   ['Why does my computer warn me?', 'Uro isn’t code-signed yet, so Windows SmartScreen warns the first time. The First launch steps get you past it.']
 ];
 const LOG = [
+  ['0.19', ['A subscribe / follow animation for OBS: for YouTube, Twitch or both, with your own words, colours and timing. In between, nothing is drawn.']],
   ['0.18', ['Stats in Streaks: win rate, kills per trial, your best and worst characters, the last 30 days next to all time.', 'Challenges in Streaks: All Killers, or your own with the characters, win rule and goal you want. Your normal logs count.', 'Three more OBS overlays: today’s score, your challenge, and your Randomizer build. Each has its own link.', 'Share your streak as a picture: copy it or save it.', 'The Randomizer remembers your last build.']],
   ['0.17', ['Much lighter on your computer: the moving background costs far less to draw, and it stops completely while you’re in the game.', 'A switch in Theme to keep the background still.', 'Logging a trial is quicker, most of all with thousands of logs.', 'The OBS overlay gets only what it shows.']],
   ['0.16', ['The Spotify bar at the bottom is slimmer, and you can pick it in full screen too: the button at the top right of the panel moves it.', 'Lyrics can be made bigger or smaller with A− and A+, and their resize handle is easier to see.']],

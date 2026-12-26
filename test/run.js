@@ -464,6 +464,12 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     const big = { matches: [], state: L.normState({}) }; for (let i = 0; i < 3000; i++) big.matches.push(L.cleanMatch({ c: chars[i % 5], k: 4, e: true, t: now - (3000 - i) * 36e5 }));
     assert.ok(JSON.stringify(L.overlayData(big)).length < JSON.stringify(big).length / 3);
   });
+  await t('the subscribe / follow animation: safe settings, turns, and your own words', () => {
+    const p = L.normState({ settings: { pop: { on: 'both', yt: '<b>Join', tw: '  ', every: 7, stay: 12, anim: 'spin', mine: true, line: '' } } }).settings, d = L.normState({}).settings;
+    assert.deepStrictEqual(p.pop, { on: 'both', name: '', line: '', yt: 'bJoin', tw: 'Follow', anim: 'slide', every: 10, stay: 12, mine: true, now: 0 }); assert.deepStrictEqual(L.popSites(p.pop), ['yt', 'tw']);
+    assert.match(L.popHTML(d.pop, 'yt', { ...d, name: 'A&B' }), /A&amp;B.*Enjoying.*Subscribe<.*Subscribed</s); assert.match(L.popHTML(d.pop, 'tw', d), /Twitch.*Following</s); assert.match(L.popHTML(p.pop, 'yt', d), /bJoin.*Thank you</s);
+    assert.strictEqual(L.overlayData({ matches: [], state: L.normState({}) }).more.pop.every, 10);
+  });
   await t('today counts only today', () => {
     const noon = new Date(2026, 11, 26, 12).getTime(), day = 864e5, ms = [noon - day, noon - 36e5, noon, noon + day].map(t => ({ t }));
     assert.deepStrictEqual(L.today(ms, noon).map(m => m.t), [noon - 36e5, noon]); assert.deepStrictEqual(L.today([], noon), []);

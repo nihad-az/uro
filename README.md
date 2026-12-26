@@ -165,7 +165,7 @@ If a site redesigns and a tab shows an error, the reading code is in `src/feeds.
 2. In OBS: **Sources › + › Browser**.
 3. URL `http://127.0.0.1:47821/overlay`, width **480**, height **150**.
 
-There are three more cards, each with its own link (the **Overlay** tab copies them): `?show=today` (480 × 130), `?show=challenge` (480 × 130, the challenge picked in Streaks › Challenges) and `?show=build` (480 × 230, the build on the Randomizer tab).
+There are four more, each with its own link (the **Overlay** tab copies them): `?show=today` (480 × 130), `?show=challenge` (480 × 130, the challenge picked in Streaks › Challenges) and `?show=build` (480 × 230, the build on the Randomizer tab) and `?show=subscribe` (480 × 130, a small subscribe / follow animation for YouTube, Twitch or both; its words, colours and timing are in the Overlay tab, and "Show it in OBS now" plays it right away).
 
 The overlay updates the moment you log a trial and does a dodge-blur animation every 5 wins. If port 47821 is busy, Uro picks the next free one; the **Overlay** tab always shows the right link.
 

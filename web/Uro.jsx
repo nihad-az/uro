@@ -6,7 +6,7 @@ const SLOTS = [
   ['skull', 'Adepts, synced', 'Link your public Steam profile; every adept you own is ticked off, then checked every 30 minutes.'],
   ['case', 'Codes', 'Every active code from DBD Coupons as a supply case. Copy it, mark it used, get pinged for new ones.'],
   ['glass', 'Queue times', 'Killer and survivor queues and bloodpoint bonuses for every region, from Dead by Queue.'],
-  ['eye', 'OBS overlay', 'Live cards for your stream: your streak, today’s score, your challenge or your random build.'],
+  ['eye', 'OBS overlay', 'Live cards for your stream: your streak, today’s score, your challenge, your random build, or a subscribe animation.'],
   ['mask', 'Your main', 'Pick your killer or survivor main; Uro wears their colours and suggests goals for your role.'],
   ['key', 'Hotkeys', 'Ctrl+Alt+0–4 for kills, E or D for escapes and deaths, without leaving the game.'],
   ['eye', 'Channel alerts', 'A notification when UroWesk uploads or goes live on Twitch, plus new codes and shrine changes.'],
@@ -81,7 +81,7 @@ export default function Uro() {
         <Reveal as="section" className="card">
           <h3>OBS overlay</h3>
           <p style={{ margin: 0 }} className="muted">Add one browser source in OBS and your streak card updates the moment you log a trial.</p>
-          <ul className="ticks"><li><b>Live:</b> no refresh, no delay.</li><li><b>Your character</b> sits behind the ring.</li><li><b>Themed</b> to your main, or Wesker red by default.</li><li><b>More cards:</b> today’s score, your challenge, your random build.</li><li><b>Local:</b> the overlay runs on your computer.</li></ul>
+          <ul className="ticks"><li><b>Live:</b> no refresh, no delay.</li><li><b>Your character</b> sits behind the ring.</li><li><b>Themed</b> to your main, or Wesker red by default.</li><li><b>More cards:</b> today’s score, your challenge, your random build, a subscribe / follow animation.</li><li><b>Local:</b> the overlay runs on your computer.</li></ul>
         </Reveal>
         <Reveal className="stage"><span className="live"><i />LIVE</span><OverlayDemo id="ovDemo" /></Reveal>
       </div>

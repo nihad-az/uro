@@ -13,11 +13,12 @@ const dbd = require('./samples/dbd');
 
 const root = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
-let overlay = null; // what the overlay page is sent
+let overlay = null; const viewers = []; // what the overlay page is sent, and who's watching
+const push = to => (to || viewers).forEach(r => r.write(`data: ${JSON.stringify(L.overlayData(overlay))}\n\n`));
 const server = http.createServer((q, r) => {
   const url = decodeURIComponent(q.url.split('?')[0]);
   if (/^\/(icon|portrait)\//.test(url)) { r.writeHead(200, { 'Content-Type': 'image/png' }).end(fs.readFileSync(path.join(root, 'src/renderer/icon.png'))); return; }
-  if (url === '/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write(`data: ${JSON.stringify(L.overlayData(overlay))}\n\n`); return; }
+  if (url === '/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); viewers.push(r); push([r]); return; }
   const f = path.join(root, url.startsWith('/web/') ? url : '/src' + url);
   if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404).end(); return; }
   let body = fs.readFileSync(f);
@@ -102,13 +103,18 @@ const errors = [];
     await p.click('#build [data-lock=p0]'); const first = await p.textContent('[data-slot=p0] b'); await p.click('#roll'); await p.click('#roll'); assert.strictEqual(await p.textContent('[data-slot=p0] b'), first);
     await p.click('[data-slot=p1] b'); await p.click('#pkGrid [data-pk]:not(.off):not(.on)'); await p.waitForSelector('[data-slot=p1].kept');
     await p.click('#bRole [data-r=s]'); await p.waitForSelector('#build.s .bslot.item'); await p.click('#bClear');
-    const names = await p.locator('#build .bslot.perk b').allTextContents(); await until(async () => ((await kept(p)).state.build || { perks: [] }).perks.map(x => x.n).join(), names.join()); // kept for the overlay and the next start
-    await p.reload(); await p.waitForSelector('#build.s .bslot.perk'); assert.deepStrictEqual(await p.locator('#build .bslot.perk b').allTextContents(), names);
+    const names = await p.locator('#build .bslot.perk > b').allTextContents(); await until(async () => ((await kept(p)).state.build || { perks: [] }).perks.map(x => x.n).join(), names.join()); // kept for the overlay and the next start
+    await p.reload(); await p.waitForSelector('#build.s .bslot.perk'); assert.deepStrictEqual(await p.locator('#build .bslot.perk > b').allTextContents(), names);
   });
   await test('themes: a main, your own colours, the moving background', async () => {
     await go(p, 'theme'); await p.click('#mainRoleSeg [data-m=s]'); await p.click('[data-main=s2]'); await p.waitForSelector('body.themed.t-s');
     await p.click('#cuBg [data-v=k]'); await p.waitForSelector('body.themed.t-k'); await p.uncheck('#bgMove'); await until(() => p.evaluate(() => window.uroStill), true);
     await p.click('#mainRoleSeg [data-m=""]'); await p.uncheck('#cuOn'); await p.waitForSelector('body:not(.themed)');
+  });
+  await test('the subscribe / follow animation', async () => {
+    await go(p, 'overlay-setup'); for (const s of ['today', 'challenge', 'build']) { await p.click(`#ovShows [data-s=${s}]`); await p.waitForSelector('#ovPreview .ov'); }
+    await p.click('#ovShows [data-s=subscribe]'); await p.fill('#popYt', 'Join'); await p.press('#popYt', 'Tab'); await until(() => p.textContent('#ovPreview .pb i'), 'Join');
+    await p.click('#popOn [data-v=tw]'); await until(() => p.textContent('#ovPreview .pb i'), 'Follow'); await p.selectOption('#popEvery', '5'); await until(async () => (await kept(p)).state.settings.pop.every, 5);
   });
   await test('settings and overlay options are saved', async () => {
     await go(p, 'connections'); await p.uncheck('#ntVideo'); await go(p, 'data'); await p.selectOption('#kWin', '4');
@@ -148,6 +154,8 @@ const errors = [];
     overlay = { matches: [], state: L.normState({ settings: { last: { k: 'k3' } } }) }; for (let i = 0; i < 6; i++) L.applyAdd(overlay, { c: 'k3', k: 4 }, Date.now() - 1e6 + i);
     overlay.state = L.normState({ ...overlay.state, challenges: [{ id: 'c', type: 'goal', role: 'k', goal: 'wins', target: 12 }], active: 'c', build: { role: 'k', char: 'k3', item: null, addons: [{ k: 'addon:a', n: 'One' }, { k: 'addon:b', n: 'Two' }], perks: ['Hex: Ruin', 'Corrupt Intervention', 'Pop Goes the Weasel', 'Barbecue & Chilli'].map((n, i) => ({ k: 'perk:p' + i, n })) } });
     for (const [show, has] of [['today', '6–0'], ['challenge', '6 of 12'], ['build', 'Corrupt Intervention']]) { const x = await open('/overlay/index.html?show=' + show); await x.waitForSelector('.ov'); assert.ok((await x.innerText('.ov')).includes(has), show); if (process.env.UI_SHOTS) await x.screenshot({ path: path.join(process.env.UI_SHOTS, 'ov-' + show + '.png'), clip: { x: 0, y: 0, width: 480, height: 240 } }); }
+    const o2 = overlay.state.settings; o2.pop.now = 1; const x = await open('/overlay/index.html?show=subscribe'); await x.waitForTimeout(300); assert.strictEqual(await x.innerHTML('#root'), '', 'nothing until it is time');
+    o2.pop.now = 2; push(); await x.waitForSelector('.pop.yt');
     const o = await open('/overlay/index.html'); await o.waitForSelector('.ov'); assert.strictEqual(await o.textContent('.ov .num'), '6'); assert.match(await o.innerText('.ov'), /nurse/i);
   });
 

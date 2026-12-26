@@ -73,8 +73,23 @@ svg text{font-family:'Special Elite','Courier New',monospace}
     if (was && bar) { void bar.offsetWidth; bar.style.width = to; }
     root.querySelectorAll('img').forEach(i => { i.onerror = () => { i.style.visibility = 'hidden'; }; });
   }
+  /* the subscribe / follow animation: nothing on the page until it's time, then one small card, then nothing again */
+  let popTimer = null, popKey = '', popTurn = 0, popNow = null;
+  function playPop() {
+    const p = data.more.pop, sites = L.popSites(p);
+    root.innerHTML = L.popHTML(p, sites[popTurn++ % sites.length], data.state.settings);
+    clearTimeout(popTimer); popTimer = setTimeout(() => { root.textContent = ''; waitPop(); }, p.stay * 1000);
+  }
+  const waitPop = () => { clearTimeout(popTimer); popTimer = setTimeout(playPop, data.more.pop.every * 60000); };
+  function renderPop() {
+    const p = data.more.pop, key = String(p.every);
+    if (popNow !== null && p.now !== popNow) playPop(); // "Show it in OBS now"
+    else if (key !== popKey && !root.querySelector('.pop')) { root.textContent = ''; waitPop(); }
+    popKey = key; popNow = p.now;
+  }
   function render() {
     if (!data || !data.state) return;
+    if (show === 'subscribe') return renderPop();
     if (show !== 'streak') return renderCard();
     const v = L.overlayModel(data), u = v.mode === 'solo' ? L.uroboros(data, v.o.role === 'auto' ? null : v.o.role) : { on: false };
     const opts = { portrait: pics.portrait };
@@ -90,8 +105,9 @@ svg text{font-family:'Special Elite','Courier New',monospace}
   function connect() {
     const es = new EventSource('/events');
     es.onmessage = e => { try { data = JSON.parse(e.data); render(); } catch (_) { /* ignore bad frame */ } };
-    es.onerror = () => { root.innerHTML = '<div class="off">Uro isn\'t running. Start Uro and this overlay reconnects on its own.</div>'; };
+    es.onerror = () => { if (show !== 'subscribe') root.innerHTML = '<div class="off">Uro isn\'t running. Start Uro and this overlay reconnects on its own.</div>'; };
   }
+  if (show === 'subscribe') root.textContent = '';
   connect();
   L.flow(root, () => false);
   /* "Today" follows this computer's clock: re-draw exactly at midnight, when OBS shows the source again,
@@ -99,7 +115,7 @@ svg text{font-family:'Special Elite','Courier New',monospace}
   function atMidnight() { const n = new Date(), next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1); setTimeout(() => { render(); atMidnight(); }, next - n); }
   atMidnight();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-  setInterval(render, 60000);
+  if (show !== 'subscribe') setInterval(render, 60000);
 }
 </script>
 </body>
