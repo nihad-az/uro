@@ -17,8 +17,8 @@
 <link rel="icon" href="../../img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Saira+Stencil+One&family=Roboto:wght@400;700&family=Roboto+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="../../uro/app/renderer/style.css?v=my4hylj3">
-<link rel="stylesheet" href="uro-web.css?v=my4hylj3">
+<link rel="stylesheet" href="../../uro/app/renderer/style.css?v=my4m9wit">
+<link rel="stylesheet" href="uro-web.css?v=my4m9wit">
 </head>
 <body>
 
@@ -116,6 +116,7 @@
     </div>
     <div class="stack">
       <div class="card">
+        <button type="button" class="sharebtn" id="shareBtn" title="Share this streak as a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button>
         <div class="hud big"><div class="gwrap"><div class="kp" id="kp" aria-hidden="true"></div><div class="kpduo" id="kpDuo" hidden></div><svg class="gauge" id="gauge" viewBox="0 0 220 220" role="img" aria-label="Current win streak"></svg></div><div class="stats" id="stats"></div></div>
       </div>
       <div class="card"><ul class="recent" id="recent"></ul></div>
@@ -170,7 +171,8 @@
   </section>
 
   <section id="v-streaks" class="stack" hidden>
-    <div class="card stack">
+    <div class="seg three" id="skPage"><button type="button" data-p="streaks">Streaks</button><button type="button" data-p="stats">Stats</button><button type="button" data-p="challenges">Challenges</button></div>
+    <div class="card stack" id="skStreaks">
       <div class="row between">
         <div class="row"><div class="seg" id="skRole"><button type="button" data-r="k">Killers</button><button type="button" data-r="s">Survivors</button><button type="button" data-r="q">Squads</button></div>
         <select id="skSort" aria-label="Sort by"><option value="cur">Current streak</option><option value="best">Best streak</option><option value="trials">Most played</option><option value="name">Name</option></select></div>
@@ -179,6 +181,35 @@
       <p class="hint" id="skHint">Every character keeps their own streak. Click one to play them.</p>
       <div class="sklist" id="skList"></div>
       <div class="row skbar" id="skBar" hidden><span class="hint">Enter the streak you're on now and your best ever. Uro keeps counting from here.</span><button class="btn ghost" type="button" id="skCancel">Cancel</button><button class="btn red" type="button" id="skSave">Save streaks</button></div>
+    </div>
+    <div class="stack" id="skStats" hidden>
+      <div class="row between"><div class="seg" id="stRole"><button type="button" data-r="k">Killers</button><button type="button" data-r="s">Survivors</button></div>
+        <span class="hint">Solo trials, with your win rules from Data.</span></div>
+      <p class="card hint" id="stNone" hidden>Nothing to count yet. Log a few solo trials and your numbers show up here.</p>
+      <div class="stack" id="stBody">
+        <div class="tiles" id="stTiles"></div>
+        <div class="card stack" id="stSpread"><h3>Kills in your trials</h3><div class="spread" id="stBars"></div></div>
+        <div class="card stack"><div class="row between"><h3>By character</h3><select id="stSort" aria-label="Sort by"><option value="trials">Most played</option><option value="rate">Win rate, all time</option><option value="recent">Win rate, 30 days</option><option value="name">Name</option></select></div><div class="srs" id="stList"></div></div>
+      </div>
+    </div>
+    <div class="stack" id="skChallenges" hidden>
+      <div class="row between" id="chNew"><p class="hint">Challenges count the trials you log anyway. Solo trials only.</p><div class="row"><button type="button" class="btn red" id="chAll">All Killers</button><button type="button" class="btn" id="chOwn">Make your own</button></div></div>
+      <form class="card stack" id="chForm" hidden>
+        <h3>New challenge</h3>
+        <div class="chf">
+          <div><span class="lb">Who you play</span><div class="seg" id="chRole"><button type="button" data-r="k">Killer</button><button type="button" data-r="s">Survivor</button></div></div>
+          <div><span class="lb">Goal</span><div class="seg" id="chGoal"><button type="button" data-g="each">Win with each</button><button type="button" data-g="wins">A number of wins</button></div></div>
+          <div><span class="lb">Characters</span><div class="seg" id="chWho"><button type="button" data-w="all">All</button><button type="button" data-w="some">Only some</button></div></div>
+          <div id="chWinRow"><span class="lb">A win is</span><div class="seg three" id="chWin"><button type="button" data-k="2">2K+</button><button type="button" data-k="3">3K+</button><button type="button" data-k="4">4K</button></div></div>
+          <label id="chTargetRow"><span class="lb">How many wins</span><input type="number" id="chTarget" min="1" max="9999" inputmode="numeric" value="10"></label>
+          <label><span class="lb">Name (optional)</span><input type="text" id="chName" maxlength="40" autocomplete="off"></label>
+        </div>
+        <div class="mgrid" id="chGrid" hidden></div>
+        <label class="check"><input type="checkbox" id="chReset"> A loss starts it over</label>
+        <label class="check"><input type="checkbox" id="chBefore"> Count the trials I've already logged</label>
+        <div class="row"><button type="submit" class="btn red">Start challenge</button><button type="button" class="btn ghost" id="chCancel">Cancel</button></div>
+      </form>
+      <div class="stack" id="chList"></div>
     </div>
   </section>
 
@@ -208,8 +239,10 @@
 
   <section id="v-overlay-setup" class="grid2" hidden>
     <div class="stack">
+      <div class="seg four" id="ovShows"><button type="button" data-s="streak">Streak</button><button type="button" data-s="today">Today</button><button type="button" data-s="challenge">Challenge</button><button type="button" data-s="build">Build</button></div>
       <div class="checker" id="ovPreview"></div>
-      <div class="card stack">
+      <div class="card" id="ovInfo" hidden><p class="hint" id="ovWhat"></p></div>
+      <div class="card stack" id="ovOpts">
         <select id="ovRole" aria-label="Show streak for"><option value="auto">Last role played</option><option value="k">Killer</option><option value="s">Survivor</option></select>
         <select id="ovMode" aria-label="Overlay mode"><option value="auto">Mode of your last trial</option><option value="solo">Solo streak</option><option value="duo">2v8 duo streak</option><option value="squad">Squad escape streak</option></select>
         <label class="check"><input type="checkbox" id="ovBest"> Best streak</label>
@@ -220,7 +253,8 @@
       <h3>OBS browser source</h3>
       <div class="urlrow"><code id="ovUrl" class="masked">Starting…</code><button class="btn ghost eyebtn" type="button" id="ovShow" aria-pressed="false" title="Show the link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path class="slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Show</span></button><button class="btn" type="button" id="ovCopy">Copy</button></div>
       <p class="hint" id="ovPriv">Blurred by default so the link stays private on stream. Copy works either way.</p>
-      <p class="hint">480 × 150</p>
+      <p class="hint">Size in OBS: <b id="ovSize">480 × 150</b></p>
+      <p class="hint">Each of the four has its own link, so you can show one or all of them.</p>
     </div>
   </section>
 
@@ -325,6 +359,13 @@
     <div class="mgrid" id="pkGrid"></div>
   </div>
 </div>
+<div class="picker" id="share" hidden role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="pbox sharebox">
+    <div class="row between"><h2 id="shTitle">Share your streak</h2><button type="button" class="x" id="shClose" aria-label="Close">×</button></div>
+    <canvas id="shPic" width="1200" height="630" role="img" aria-label="Your streak as a picture"></canvas>
+    <div class="row"><button type="button" class="btn red" id="shCopy">Copy picture</button><button type="button" class="btn" id="shSave">Save picture</button></div>
+  </div>
+</div>
 <div class="welcome" id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="wTitle">
   <div class="wbox" id="wName">
     <h2>What should we call you?</h2>
@@ -347,28 +388,28 @@
   </div>
 </div>
 
-<script src="../app/shared/roster.js?v=my4hylj3"></script>
-<script src="../app/shared/themes.js?v=my4hylj3"></script>
-<script src="../app/shared/logic.js?v=my4hylj3"></script>
-<script src="../app/shared/builds.js?v=my4hylj3"></script>
-<script>window.URO_WEB = { version: '0.17.0' };</script>
-<script src="../app/core/config.js?v=my4hylj3"></script>
-<script src="../app/core/xlsx.js?v=my4hylj3"></script>
-<script src="../app/core/backups.js?v=my4hylj3"></script>
-<script src="../app/core/store.js?v=my4hylj3"></script>
-<script src="../app/core/feeds.js?v=my4hylj3"></script>
-<script src="../app/core/steam.js?v=my4hylj3"></script>
-<script src="../app/core/social.js?v=my4hylj3"></script>
-<script src="../app/core/dbd.js?v=my4hylj3"></script>
-<script src="../app/core/icons.js?v=my4hylj3"></script>
-<script src="../app/core/lyrics.js?v=my4hylj3"></script>
-<script src="../app/core/portraits.js?v=my4hylj3"></script>
-<script src="../app/core/updater.js?v=my4hylj3"></script>
-<script src="../app/core/usage.js?v=my4hylj3"></script>
-<script src="../app/core/core.js?v=my4hylj3"></script>
-<script src="uro-web.js?v=my4hylj3"></script>
-<script src="../app/renderer/bg.js?v=my4hylj3"></script>
-<script src="../app/renderer/app.js?v=my4hylj3"></script>
+<script src="../app/shared/roster.js?v=my4m9wit"></script>
+<script src="../app/shared/themes.js?v=my4m9wit"></script>
+<script src="../app/shared/logic.js?v=my4m9wit"></script>
+<script src="../app/shared/builds.js?v=my4m9wit"></script>
+<script>window.URO_WEB = { version: '0.18.0' };</script>
+<script src="../app/core/config.js?v=my4m9wit"></script>
+<script src="../app/core/xlsx.js?v=my4m9wit"></script>
+<script src="../app/core/backups.js?v=my4m9wit"></script>
+<script src="../app/core/store.js?v=my4m9wit"></script>
+<script src="../app/core/feeds.js?v=my4m9wit"></script>
+<script src="../app/core/steam.js?v=my4m9wit"></script>
+<script src="../app/core/social.js?v=my4m9wit"></script>
+<script src="../app/core/dbd.js?v=my4m9wit"></script>
+<script src="../app/core/icons.js?v=my4m9wit"></script>
+<script src="../app/core/lyrics.js?v=my4m9wit"></script>
+<script src="../app/core/portraits.js?v=my4m9wit"></script>
+<script src="../app/core/updater.js?v=my4m9wit"></script>
+<script src="../app/core/usage.js?v=my4m9wit"></script>
+<script src="../app/core/core.js?v=my4m9wit"></script>
+<script src="uro-web.js?v=my4m9wit"></script>
+<script src="../app/renderer/bg.js?v=my4m9wit"></script>
+<script src="../app/renderer/app.js?v=my4m9wit"></script>
 
 </body>
 </html>

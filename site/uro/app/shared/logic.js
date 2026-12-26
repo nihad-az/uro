@@ -22,7 +22,7 @@
         custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' },
         skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false, spotLyrics: false, spotW: 0, spotH: 0, spotText: 100, spotPlace: 'side', bgMove: true
       },
-      adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}, imported: {}
+      adepts: {}, challenges: [], active: null, build: null, steamInfo: null, redeemed: {}, imported: {}
     };
   }
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
@@ -40,8 +40,9 @@
     delete o.settings.watch; delete o.settings.shotDir; // screenshot capture was removed in 0.10
     o.settings.steam = { profile: String(o.settings.steam.profile || '').slice(0, 200), auto: !!o.settings.steam.auto };
     o.adepts = {}; for (const [k, v] of Object.entries(obj(s.adepts))) if (R.CH[k] && v === true) o.adepts[k] = true;
-    o.challenges = (Array.isArray(s.challenges) ? s.challenges : []).filter(c => c && typeof c.id === 'string' && ['streak', 'ironman', 'adepts', 'list'].includes(c.type) && (c.role === 'k' || c.role === 's')).slice(0, 100);
-    if (o.active && !o.challenges.some(c => c.id === o.active)) o.active = null;
+    o.challenges = (Array.isArray(s.challenges) ? s.challenges : []).filter(c => c && typeof c.id === 'string' && ['goal', 'streak', 'ironman', 'adepts', 'list'].includes(c.type) && (c.role === 'k' || c.role === 's')).slice(0, 100).map(c => isGoal(c) ? cleanGoal(c) : c);
+    if (!o.challenges.some(c => isGoal(c) && c.id === o.active)) o.active = null; // the one on the OBS challenge overlay
+    o.build = cleanBuild(s.build);
     o.settings.region = /^[a-z]{2}-[a-z]+-\d$/.test(String(o.settings.region)) ? o.settings.region : 'eu-central-1';
     o.settings.codeAlerts = o.settings.codeAlerts !== false;
     o.settings.tray = o.settings.tray !== false; // closing the window keeps Uro running in the tray
@@ -162,28 +163,57 @@
     data.matches.sort((a, b) => a.t - b.t);
     const st = data.state; let adept = false;
     if (m.a && !m.mode && !st.adepts[m.c] && (m.r === 's' ? m.e : m.k === 4)) { st.adepts[m.c] = true; adept = true; }
+    const goal = m.mode ? null : st.challenges.find(c => isGoal(c) && c.role === m.r && goalProgress(c, data).done === m.t); // this trial finished it
     const s = m.mode === 'squad' ? run(squadOf(data.matches, m.q), st) : m.mode ? run(stream(data.matches, m.r, modeOf(m)), st) : charStreak(data, m.c), w = win(m, st);
     const res = m.mode === 'duo' ? `2v8 ${m.k}/8 kills${m.p ? ' with ' + m.p : ''}` : m.mode === 'squad' ? `squad ${m.n}/4 escaped${squadNames(m.q).length ? ' with ' + squadNames(m.q).join(', ') : ''}` : m.r === 'k' ? m.k + 'K' : (m.e ? 'Escaped' : 'Died');
     return {
       m, adept, streak: s.cur, milestone: w && s.cur > 0 && s.cur % 5 === 0,
-      toast: adept ? `Adept ${R.cname(m.c)} secured. Complete global saturation.` : `${w ? 'Win' : 'Loss'} · ${res} as ${R.cname(m.c)} · ${m.mode === 'duo' ? 'duo ' : m.mode === 'squad' ? 'squad ' : ''}streak ${s.cur}`
+      goal: goal || null,
+      toast: goal ? `${w ? 'Win' : 'Loss'} · Challenge complete: ${goalName(goal)}` : adept ? `Adept ${R.cname(m.c)} secured. Complete global saturation.` : `${w ? 'Win' : 'Loss'} · ${res} as ${R.cname(m.c)} · ${m.mode === 'duo' ? 'duo ' : m.mode === 'squad' ? 'squad ' : ''}streak ${s.cur}`
     };
   }
 
-  function progress(ch, data) {
-    const st = data.state, ms = data.matches.filter(m => m.t >= ch.created && m.r === ch.role);
-    if (ch.type === 'streak') { const l = ch.char ? ms.filter(m => m.c === ch.char) : ms; const r = run(l, st); return { n: Math.min(r.best, ch.target), of: ch.target, note: 'Current run ' + r.cur + (ch.char ? ' with ' + R.cname(ch.char) : '') }; }
-    if (ch.type === 'ironman') { const order = Array.isArray(ch.order) ? ch.order : []; let i = 0; for (const m of ms) { if (i >= order.length) break; if (m.c !== order[i]) continue; i = win(m, st) ? i + 1 : 0; } return { n: i, of: order.length, note: i >= order.length ? 'Complete!' : 'Next up: ' + R.cname(order[i]) }; }
-    if (ch.type === 'adepts') { const l = R.ids(ch.role); const n = l.filter(id => st.adepts[id]).length; return { n, of: l.length, note: (l.length - n) + ' left' }; }
-    const it = Array.isArray(ch.items) ? ch.items : []; return { n: it.filter(x => x.done).length, of: it.length, note: '' };
+  /* ---------- challenges (Streaks tab) ----------
+     { id, type: 'goal', role, name, goal: 'each' (win once with every character in chars) | 'wins' (target wins with any of them),
+       chars, target, win (killers: kills that count as a win), reset (a loss starts it over), since (trials from then on count) }.
+     Nothing is stored about how far you are: it's worked out from the logs, so undo and delete just work. */
+  function cleanGoal(c) {
+    const role = c.role === 's' ? 's' : 'k', all = R.ids(role), chars = [...new Set(Array.isArray(c.chars) ? c.chars : [])].filter(id => all.includes(id)), goal = c.goal === 'wins' ? 'wins' : 'each';
+    return { id: c.id.slice(0, 40), type: 'goal', role, goal, chars: chars.length ? chars : all.slice(), target: Math.max(1, Math.min(9999, Math.round(+c.target) || 10)),
+      win: [2, 3, 4].includes(+c.win) ? +c.win : 3, reset: !!c.reset, since: Number.isFinite(+c.since) ? +c.since : 0, name: String(c.name || '').replace(/[<>]/g, '').trim().slice(0, 40) };
   }
-  function chName(ch) {
-    if (ch.name) return ch.name;
-    if (ch.type === 'streak') return ch.target + '-win ' + (ch.char ? R.cname(ch.char) : R.ROLE[ch.role]) + ' streak';
-    if (ch.type === 'ironman') return R.ROLE[ch.role] + ' Ironman';
-    if (ch.type === 'adepts') return 'All ' + R.ROLE[ch.role].toLowerCase() + ' adepts';
-    return 'Checklist';
+  const isGoal = c => c.type === 'goal'; // other types are from versions before 0.10: kept in the file, not shown
+  function goalName(c) {
+    if (c.name) return c.name;
+    const all = c.chars.length >= R.ids(c.role).length, who = all ? 'All ' + R.ROLE[c.role] + 's' : c.chars.length === 1 ? R.cname(c.chars[0]) : c.chars.length + ' ' + R.ROLE[c.role].toLowerCase() + 's';
+    return c.goal === 'each' ? who : `${c.target} ${c.role === 's' ? 'escapes' : 'wins'}${c.reset ? ' in a row' : ''}${all ? '' : ' · ' + who}`;
   }
+  /* how far a challenge is: n of of, best (the furthest you got before a loss), won = the characters done, done = when it was finished */
+  function goalProgress(c, data) {
+    const mine = new Set(c.chars), of = c.goal === 'each' ? c.chars.length : c.target, won = new Set();
+    let n = 0, best = 0, done = 0;
+    for (const m of stream(data.matches, c.role, 'solo')) {
+      if (m.t < c.since || !mine.has(m.c)) continue;
+      if (c.role === 'k' ? m.k >= c.win : m.e) { won.add(m.c); n = c.goal === 'each' ? won.size : n + 1; best = Math.max(best, n); if (n >= of) { done = m.t; break; } }
+      else if (c.reset) { n = 0; won.clear(); }
+    }
+    return { n, of, best, won, done };
+  }
+
+  /* ---------- stats (Streaks tab): solo trials of one role, everything and since a moment ---------- */
+  function stats(data, role, since) {
+    const st = data.state, tally = () => ({ trials: 0, wins: 0, kills: 0 }), all = tally(), recent = tally(), spread = [0, 0, 0, 0, 0], by = new Map();
+    for (const m of stream(data.matches, role, 'solo')) {
+      let c = by.get(m.c); if (!c) by.set(m.c, c = { id: m.c, all: tally(), recent: tally() });
+      const w = win(m, st) ? 1 : 0, k = m.k || 0, add = x => { x.trials++; x.wins += w; x.kills += k; };
+      add(all); add(c.all); if (m.t >= since) { add(recent); add(c.recent); }
+      if (role === 'k') spread[k]++;
+    }
+    const chars = [...by.values()], rate = x => x.wins / x.trials;
+    const ranked = chars.filter(c => c.all.trials >= RANKED).sort((a, b) => rate(b.all) - rate(a.all) || b.all.trials - a.all.trials);
+    return { all, recent, spread, chars, best: ranked.length > 1 ? ranked[0] : null, worst: ranked.length > 1 ? ranked[ranked.length - 1] : null };
+  }
+  const RANKED = 5; // trials a character needs before it can be your best or worst
 
   /* Makes the liquid in every ring inside `box` flow, 22 times a second (left to itself the browser redraws it 60 times,
      for the same look). resting() = true: it stands still. */
@@ -266,8 +296,7 @@
     if (o.mode === 'auto' && o.role !== 'auto' && last && last.r !== o.role) { r = o.role; mode = 'solo'; }
     const rm = mode === 'squad' ? squadOf(ms, st.settings.squad.names) : stream(ms, r, mode), td = today(rm, now), tw = td.filter(m => win(m, st)).length;
     const c = st.settings.last[r], s = mode === 'solo' ? charStreak(data, c) : run(rm, st); // solo: the selected character's streak
-    const ch = st.challenges.find(c => c.id === st.active);
-    return { r, mode, duo: st.settings.duo, squad: st.settings.squad, me: st.settings.name, c, s, tw, tl: td.length - tw, ch: (o.chal && ch) ? { name: chName(ch), p: progress(ch, data), type: ch.type } : null, o };
+    return { r, mode, duo: st.settings.duo, squad: st.settings.squad, me: st.settings.name, c, s, tw, tl: td.length - tw, o };
   }
   /* What the OBS page is sent: only the trials and settings its card shows (that streak, today's score, your last
      trial for "auto"), not the whole log. The page draws it with overlayHTML like any other data. */
@@ -276,7 +305,37 @@
     const shown = new Set(v.mode === 'squad' ? squadOf(ms, s.squad.names) : v.mode === 'duo' ? stream(ms, 'k', 'duo') : pile(ms, v.c).concat(today(stream(ms, v.r, 'solo'))));
     if (last) shown.add(last);
     const { ov, main, custom, duo, squad, name, killerWin, duoWin, squadWin } = s, imp = st.imported[v.c];
-    return { matches: sorted([...shown]), state: { settings: { ov, main, custom, last: s.last, duo, squad, name, killerWin, duoWin, squadWin }, imported: imp ? { [v.c]: imp } : {}, challenges: [] } };
+    return { matches: sorted([...shown]), state: { settings: { ov, main, custom, last: s.last, duo, squad, name, killerWin, duoWin, squadWin }, imported: imp ? { [v.c]: imp } : {}, challenges: [] }, more: moreData(data) };
+  }
+
+  /* ---------- the other OBS cards: /overlay?show=today, ?show=challenge, ?show=build ---------- */
+  const SHOWS = ['streak', 'today', 'challenge', 'build'];
+  function moreData(data) {
+    const st = data.state, c = st.challenges.find(x => x.id === st.active), p = c && goalProgress(c, data);
+    return { today: today(data.matches).map(m => [m.t, win(m, st) ? 1 : 0]), // with their times: the page itself starts a new day at midnight
+      goal: c ? { name: goalName(c), n: p.n, of: p.of, best: p.best, done: !!p.done, reset: c.reset, each: c.goal === 'each' } : null, build: st.build };
+  }
+  /* The build on the Randomizer tab, only what the card shows: { role, char, item, addons, perks } of { k: icon key, n: name }. */
+  function cleanBuild(b) {
+    b = obj(b); if (b.role !== 'k' && b.role !== 's') return null;
+    const thing = x => x && /^(perk|addon|item|power):[\w .\-']{1,110}$/.test(x.k) ? { k: x.k, n: String(x.n || '').replace(/[<>]/g, '').slice(0, 80) } : null, list = (l, n) => (Array.isArray(l) ? l : []).slice(0, n).map(thing);
+    return { role: b.role, char: b.role === 'k' && R.CH[b.char] && R.CH[b.char].r === 'k' ? b.char : null, item: thing(b.item), addons: list(b.addons, 2), perks: list(b.perks, 4) };
+  }
+  /* more = moreData(); opts: portrait(id) and icon(key) -> picture URL or null, wesker as in overlayHTML */
+  function cardHTML(show, more, settings, opts, now) {
+    const pal = T.active(settings, { wesker: opts.wesker }), img = (src, cls) => src ? `<img class="${cls}" alt="" src="${esc(src)}">` : `<span class="${cls} none"></span>`;
+    const card = (cls, body) => `<div class="ov ${cls}${pal.wesker ? '' : ' themed'}${pal.font === 'dbd' ? ' fdbd' : ''}"${pal.wesker ? '' : ` style="--acc:${pal.a};--acc2:${pal.a2};--sec:${pal.b}"`}>${body}</div>`;
+    if (show === 'today') {
+      const td = more.today.filter(x => sameDay(x[0], now || Date.now())), w = td.filter(x => x[1]).length;
+      return card('today', `<b class="score">${w}<i>–</i>${td.length - w}</b><div><div class="t">Today</div><div class="l2">${td.length ? `${td.length} trial${td.length > 1 ? 's' : ''} · ${Math.round(w / td.length * 100)}% won` : 'No trials yet'}</div><div class="dots">${td.slice(-14).map(x => `<i class="${x[1] ? 'w' : 'l'}"></i>`).join('')}</div></div>`);
+    }
+    if (show === 'challenge') {
+      const g = more.goal; if (!g) return card('goal', '<div><div class="t">Challenge</div><div class="l2">Start one in Uro: Streaks › Challenges.</div></div>');
+      return card('goal' + (g.done ? ' done' : ''), `<div><div class="t">${esc(g.name)}</div><div class="pbar"><i style="width:${(g.n / g.of * 100).toFixed(1)}%"></i></div><div class="l2"><b>${g.n}</b> of ${g.of}${g.done ? ' · Complete' : g.reset ? ` · a loss starts it over${g.best > g.n ? ' · best ' + g.best : ''}` : ''}</div></div>`);
+    }
+    const b = more.build; if (!b) return card('bcard', '<div><div class="t">Random build</div><div class="l2">Roll one in Uro\'s Randomizer.</div></div>');
+    const ic = (x, cls) => x ? `<span class="bi ${cls}">${img(opts.icon(x.k), 'bimg')}<small>${esc(x.n)}</small></span>` : '';
+    return card('bcard', `<div class="bhead">${b.char ? img(opts.portrait(b.char), 'bpic') : ''}<div class="t">${b.char ? esc(R.cname(b.char)) : 'Survivor build'}</div>${b.role === 's' ? ic(b.item, 'g') : ''}${b.addons.map(x => ic(x, 'g')).join('')}</div><div class="bperk">${b.perks.map(x => ic(x, 'p')).join('')}</div>`);
   }
   /* opts.portrait(id) -> image URL for a character portrait (the OBS page uses the local server, the app uses its cache).
      opts.wesker = the Wesker easter egg is on, so the default look wins over the main's theme. */
@@ -338,6 +397,6 @@
   const SUG_KEYS = ['adept', 'goal', 'next', 'queue', 'codes', 'today'];
   const SUG_NAMES = { adept: 'Adept your main', goal: 'Streak goal', next: 'Next adept', queue: 'Queue time', codes: 'Codes to redeem', today: 'Today\'s score' };
 
-  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, played, stream, today, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, flow, gaugeSVG, overlayModel, overlayData, overlayHTML };
+  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, played, stream, today, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, isGoal, goalName, goalProgress, stats, RANKED, SHOWS, moreData, cleanBuild, cardHTML, flow, gaugeSVG, overlayModel, overlayData, overlayHTML };
   if (typeof module === 'object' && module.exports) module.exports = L; else root.UroLogic = L;
 })(typeof self !== 'undefined' ? self : this);

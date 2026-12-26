@@ -22,6 +22,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
+  const picture = b64 => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' });
   const from = url => { // sites that don't answer other web pages: our hourly copy
     const m = /^https:\/\/dbd\.tricky\.lol\/api\/(\w+)$/.exec(url);
     return m ? DATA + m[1] + '.json' : /^https:\/\/www\.youtube\.com\/feeds\//.test(url) ? DATA + 'youtube.xml' : url;
@@ -60,6 +61,8 @@
     },
     setHotkeys: async () => [], onHotkey() {}, overlayPush: async () => {}, setPrefs: async () => {}, setStartup: async () => undefined,
     copyText: text => navigator.clipboard.writeText(text),
+    copyPicture: png => navigator.clipboard.write([new ClipboardItem({ 'image/png': picture(png) })]),
+    savePicture: async (name, png) => { download(name, picture(png)); return true; },
     openUrl: async url => { open(url, '_blank', 'noopener'); },
     reveal: async () => {}, openFolder: async () => {},
     pickBackup: () => new Promise(ok => {

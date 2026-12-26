@@ -650,3 +650,41 @@ body.spot-bar[data-view=log] .toast{bottom:calc(var(--spotbar,60px) + 14px)}
 
 /* in another window (bg.js): the endless animations rest; a win logged with a hotkey still shows */
 .away body.uro::before,.away body.uro :is(.card,.sc,.wordmark .glow,.wordmark svg),.away body.uro .gauge:not(.bump,.dodge),.away :is(.ov.uro,.ov .tn,.livedot::before,.spotlive i){animation-play-state:paused}
+
+/* ---------- 0.18: Streaks › Stats and Challenges, the four OBS cards, Share ---------- */
+.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{letter-spacing:.06em;font-size:14px;padding:0 4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,42vw),1fr));gap:10px}#stRole button{padding:0 14px}
+@media(max-width:560px){.tiles{grid-template-columns:1fr 1fr}.tile{padding:12px}.tile>b{font-size:30px}}
+.tile{display:grid;align-content:start;gap:3px;padding:16px;border:1px solid var(--line);background:var(--panel)}
+.tile>span,.lb{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.tile>b{font:400 38px/1.1 var(--stencil)}
+.tile small{font-size:12px;color:var(--mute)}
+.tile em{margin-top:7px;padding-top:7px;border-top:1px solid var(--line);font-style:normal;font-size:14px}
+.tile.who .row{flex-wrap:nowrap;margin-top:8px}.tile.who .row b{display:block;font:400 17px/1.15 var(--stencil);margin-bottom:4px}
+.tile .mp,.sr .mp{flex:none;width:48px;height:48px;border-radius:50%;background:#000 center/cover no-repeat;box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 70%,transparent)}
+.spread{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:560px}
+.spread div{display:grid;justify-items:center;align-content:end;gap:6px;height:132px}
+.spread i{display:block;width:min(44px,70%);min-height:2px;background:var(--red);border-radius:4px 4px 0 0}
+.spread b{font:400 16px var(--stencil)}.spread span{width:100%;padding-top:6px;border-top:1px solid #ffffff2e;text-align:center;font-size:13px;color:var(--mute)}
+.srs{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:0 26px}
+.sr{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(110px,.9fr) 56px;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sr .nm b{display:block;font:400 16px/1.15 var(--stencil)}.sr small{display:block;font-size:12px;color:var(--mute)}
+.sr .rt{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px}
+.sr .rt i{display:block;height:8px;background:#ffffff14;border-radius:4px;overflow:hidden}.sr .rt u{display:block;height:100%;background:var(--red);border-radius:0 4px 4px 0}
+.sr .rt b,.sr .n b{font:400 17px var(--stencil);text-align:right}.sr .n{text-align:right}.sr .n b{display:block}
+.ch h3{margin-bottom:4px}.ch .hint{margin:0}
+.ch .bar{height:8px;border-radius:4px;overflow:hidden}.ch .bar i{background:var(--red);transition:width .4s}.ch.done .bar i{background:var(--gold)}
+.chn{text-align:right;white-space:nowrap}.chn b{font:400 34px/1 var(--stencil);color:var(--red2)}.chn span{margin-left:7px;color:var(--mute)}.ch.done .chn b{color:var(--gold2)}
+.chw{display:flex;flex-wrap:wrap;gap:9px}
+.chw .mp{width:42px;height:42px;padding:0;border:0;border-radius:50%;background:#000 center/cover no-repeat;box-shadow:0 0 0 1px #ffffff2e;filter:grayscale(1) brightness(.55);transition:filter .15s}
+.chw .mp:hover{filter:grayscale(.3) brightness(.9)}.chw .mp.on{filter:none;box-shadow:0 0 0 2px var(--red2)}
+.btn.sm{min-height:36px;padding:0 14px;font-size:13px}.btn.sm[aria-pressed=true]{border-color:var(--red2);color:var(--ink)}
+.chf{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}.chf>*{display:grid;gap:7px;align-content:start}
+.chf input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);background:#08090a;color:var(--ink);font:400 16px var(--body)}.chf .seg button{letter-spacing:.06em;font-size:14px;padding:0 6px}
+#v-streaks .row.between>select{width:auto}#v-streaks .row.between>h3{flex:1}
+#chGrid{max-height:380px;overflow:auto;padding:2px}#chGrid .mc.on::after{content:"In"}
+.card:has(>.sharebtn){position:relative}
+.sharebtn{position:absolute;z-index:2;top:12px;right:12px;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid var(--line);background:#0b0c0ecc;color:var(--mute);font:400 13px var(--stencil);letter-spacing:.06em}
+.sharebtn:hover{color:var(--ink);border-color:var(--red2)}.sharebtn svg{width:16px;height:16px}
+.sharebox{width:min(760px,100%);grid-template-rows:auto auto auto;overflow:auto}.sharebox canvas{display:block;width:100%;height:auto;border:1px solid var(--line)}
+@media(max-width:700px){.srs{grid-template-columns:minmax(0,1fr)}.sr{grid-template-columns:42px minmax(0,1fr) 92px 50px;gap:9px}.sr .mp{width:42px;height:42px}#v-streaks .seg.three button{letter-spacing:.04em;font-size:13px}.seg.four button{font-size:12px}}
