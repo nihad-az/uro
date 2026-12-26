@@ -185,7 +185,7 @@ details summary{cursor:var(--cur-pt,pointer);min-height:32px;display:flex;align-
   .shell{grid-template-columns:minmax(0,1fr)}
   .side{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;align-items:center;gap:6px;padding:8px 10px;background:#060607f0}
   .wordmark{width:96px;margin:0 6px 0 0;flex:none}.quote{display:none}
-  nav{display:flex;overflow-x:auto;gap:0}nav a{flex:none;min-height:40px;padding:6px 12px;font-size:14px}nav a svg{display:none}
+  nav{display:flex;overflow-x:auto;gap:0;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{flex:none;min-height:40px;padding:6px 12px;font-size:14px}nav a svg{display:none}
   nav a[aria-current=page]::after{display:none}
   .grid2{grid-template-columns:minmax(0,1fr)}.toast{left:50%}.sc.open{grid-column:1/-1}
 }
@@ -647,3 +647,6 @@ body.spot-bar[data-view=log] .toast{bottom:calc(var(--spotbar,60px) + 14px)}
   .spot-bar .spotcol .spot{grid-template-columns:38px minmax(0,1fr) auto auto;grid-template-areas:"lyr lyr lyr lyr" "find find find find" "art meta ctl tools";gap:0 8px;padding:8px 12px}
   .spot-bar .spotmeta{display:grid;gap:0}.spot-bar .spotvol,.spot-bar #spotShuffle,.spot-bar #spotRepeat{display:none}
 }
+
+/* in another window (bg.js): the endless animations rest; a win logged with a hotkey still shows */
+.away body.uro::before,.away body.uro :is(.card,.sc,.wordmark .glow,.wordmark svg),.away body.uro .gauge:not(.bump,.dodge),.away :is(.ov.uro,.ov .tn,.livedot::before,.spotlive i){animation-play-state:paused}
