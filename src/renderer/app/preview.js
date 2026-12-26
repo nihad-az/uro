@@ -19,6 +19,7 @@ export function previewApi() {
     setState: s => { d.state = L.normState(s); emit(); return ok(); },
     setSteamKey: () => ok(), steamSync: () => ok({ ok: false, error: 'Desktop app only.' }), pickFolder: () => ok({ ok: false }),
     copyText: s => navigator.clipboard.writeText(s).then(() => ({ ok: true }), () => ({ ok: false })),
+    copyPicture: () => ok(), savePicture: () => ok(), setBuild: b => { d.state.build = L.cleanBuild(b); emit(); return ok(); },
     openExternal: u => { window.open(u); return ok(); }, showDataFile: () => ok(), refreshFeeds: () => ok(), portrait: id => ok((window.__uroPreviewPortraits || {})[id] || null),
     importData: x => { if (!x || !Array.isArray(x.matches)) return ok({ ok: false, error: 'Not an Uro backup.' }); d.matches = x.matches.map(L.cleanMatch).filter(Boolean); d.state = L.normState(x.state); emit({ toast: 'Restored' }); return ok(); },
     wipe: () => { d.matches = []; d.state = L.normState({}); emit({ toast: 'Cleared' }); return ok(); },

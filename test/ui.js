@@ -16,6 +16,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 let overlay = null; // what the overlay page is sent
 const server = http.createServer((q, r) => {
   const url = decodeURIComponent(q.url.split('?')[0]);
+  if (/^\/(icon|portrait)\//.test(url)) { r.writeHead(200, { 'Content-Type': 'image/png' }).end(fs.readFileSync(path.join(root, 'src/renderer/icon.png'))); return; }
   if (url === '/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write(`data: ${JSON.stringify(L.overlayData(overlay))}\n\n`); return; }
   const f = path.join(root, url.startsWith('/web/') ? url : '/src' + url);
   if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404).end(); return; }
@@ -75,6 +76,22 @@ const errors = [];
     await p.selectOption('#skSort', 'name'); await p.click('#skRole [data-r=q]'); assert.match(await p.innerText('#skList'), /Ace, Kate/);
     await p.click('#skRole [data-r=k]'); await p.click('[data-play=k7]'); await until(streak, '9'); await p.click('#res [data-v="4"]'); await until(streak, '10');
   });
+  await test('stats', async () => {
+    await go(p, 'streaks'); await p.click('#skPage [data-p=stats]'); await p.waitForSelector('#stList .sr'); assert.match(await p.innerText('#stTiles'), /100%/); assert.strictEqual(await p.locator('#stBars div').count(), 5);
+    await p.click('#stRole [data-r=s]'); await p.selectOption('#stSort', 'rate'); assert.match(await p.innerText('#stTiles'), /escape rate/i);
+  });
+  await test('challenges: making one, finishing it, deleting it', async () => {
+    await p.click('#skPage [data-p=challenges]'); await p.click('#chAll'); await p.click('#chWho [data-w=some]'); await p.click('[data-chc=k3]'); await p.click('[data-chc=k7]'); await p.fill('#chName', 'Two of them'); await p.click('#chForm [type=submit]');
+    await until(() => p.textContent('.ch .chn'), '0of 2'); assert.ok((await kept(p)).state.active);
+    for (const id of ['k3', 'k7']) { await go(p, 'streaks'); await p.click(`#chList [data-play=${id}]`); await p.waitForSelector('#v-log:not([hidden])'); await p.click('#res [data-v="4"]'); }
+    await until(() => p.textContent('#toast'), 'Win · Challenge complete: Two of them'); await go(p, 'streaks'); await p.waitForSelector('.ch.done');
+    await p.click('[data-chdel]'); await p.click('[data-chdel]'); await until(() => p.locator('.ch').count(), 0); await p.click('#skPage [data-p=streaks]');
+  });
+  await test('sharing the ring as a picture', async () => {
+    await go(p, 'log'); await p.click('#shareBtn'); const before = (await kept(p)).matches.length; await p.keyboard.press('4'); // no logging behind it
+    const [f] = await Promise.all([p.waitForEvent('download'), p.click('#shSave')]); assert.match(f.suggestedFilename(), /^uro-.+-streak-\d+\.png$/); assert.ok(fs.statSync(await f.path()).size > 20000);
+    await p.keyboard.press('Escape'); await p.waitForSelector('#share', { state: 'hidden' }); assert.strictEqual((await kept(p)).matches.length, before);
+  });
   await test('adepts and codes', async () => {
     await go(p, 'adepts'); await p.click('[data-ad=k7]'); await until(() => p.getAttribute('[data-ad=k7]', 'aria-pressed'), 'true');
     await p.click('#adeptFilter [data-f=left]'); await until(() => p.locator('[data-ad=k7]').count(), 0);
@@ -85,6 +102,8 @@ const errors = [];
     await p.click('#build [data-lock=p0]'); const first = await p.textContent('[data-slot=p0] b'); await p.click('#roll'); await p.click('#roll'); assert.strictEqual(await p.textContent('[data-slot=p0] b'), first);
     await p.click('[data-slot=p1] b'); await p.click('#pkGrid [data-pk]:not(.off):not(.on)'); await p.waitForSelector('[data-slot=p1].kept');
     await p.click('#bRole [data-r=s]'); await p.waitForSelector('#build.s .bslot.item'); await p.click('#bClear');
+    const names = await p.locator('#build .bslot.perk b').allTextContents(); await until(async () => ((await kept(p)).state.build || { perks: [] }).perks.map(x => x.n).join(), names.join()); // kept for the overlay and the next start
+    await p.reload(); await p.waitForSelector('#build.s .bslot.perk'); assert.deepStrictEqual(await p.locator('#build .bslot.perk b').allTextContents(), names);
   });
   await test('themes: a main, your own colours, the moving background', async () => {
     await go(p, 'theme'); await p.click('#mainRoleSeg [data-m=s]'); await p.click('[data-main=s2]'); await p.waitForSelector('body.themed.t-s');
@@ -127,6 +146,8 @@ const errors = [];
   console.log('OBS overlay');
   await test('shows the streak it is sent', async () => {
     overlay = { matches: [], state: L.normState({ settings: { last: { k: 'k3' } } }) }; for (let i = 0; i < 6; i++) L.applyAdd(overlay, { c: 'k3', k: 4 }, Date.now() - 1e6 + i);
+    overlay.state = L.normState({ ...overlay.state, challenges: [{ id: 'c', type: 'goal', role: 'k', goal: 'wins', target: 12 }], active: 'c', build: { role: 'k', char: 'k3', item: null, addons: [{ k: 'addon:a', n: 'One' }, { k: 'addon:b', n: 'Two' }], perks: ['Hex: Ruin', 'Corrupt Intervention', 'Pop Goes the Weasel', 'Barbecue & Chilli'].map((n, i) => ({ k: 'perk:p' + i, n })) } });
+    for (const [show, has] of [['today', '6–0'], ['challenge', '6 of 12'], ['build', 'Corrupt Intervention']]) { const x = await open('/overlay/index.html?show=' + show); await x.waitForSelector('.ov'); assert.ok((await x.innerText('.ov')).includes(has), show); if (process.env.UI_SHOTS) await x.screenshot({ path: path.join(process.env.UI_SHOTS, 'ov-' + show + '.png'), clip: { x: 0, y: 0, width: 480, height: 240 } }); }
     const o = await open('/overlay/index.html'); await o.waitForSelector('.ov'); assert.strictEqual(await o.textContent('.ov .num'), '6'); assert.match(await o.innerText('.ov'), /nurse/i);
   });
 

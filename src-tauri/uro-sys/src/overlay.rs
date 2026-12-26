@@ -3,7 +3,8 @@
 //!   GET /api/data       -> current streak data (no secrets)
 //!   GET /events         -> live updates (Server-Sent Events)
 //!   GET /portrait/<id>  -> a character portrait from Uro's cache (portraits/<id>.png)
-//!   GET /shared/*.js    -> the scripts the overlay page uses
+//!   GET /icon/<name>    -> a perk, add-on, item or power icon from Uro's cache (icons/<name>)
+//!   GET /shared/*       -> the scripts and styles the overlay page uses
 //! Requests whose Host isn't 127.0.0.1 or localhost are refused, so web pages can't read it.
 
 use std::io::{self, Read, Write};
@@ -25,6 +26,7 @@ struct Inner {
     clients: Mutex<Vec<TcpStream>>,
     files: Vec<File>,
     portraits: PathBuf,
+    icons: PathBuf,
 }
 
 pub struct Overlay {
@@ -38,7 +40,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl Overlay {
     /// Starts the server on the first free port of `first_port`..`first_port + tries`.
-    pub fn start(first_port: u16, tries: u16, files: Vec<File>, portraits: PathBuf) -> io::Result<Overlay> {
+    pub fn start(first_port: u16, tries: u16, files: Vec<File>, portraits: PathBuf, icons: PathBuf) -> io::Result<Overlay> {
         let mut last = io::Error::new(io::ErrorKind::AddrInUse, "no free port");
         for port in first_port..first_port.saturating_add(tries.max(1)) {
             match TcpListener::bind(("127.0.0.1", port)) {
@@ -49,6 +51,7 @@ impl Overlay {
                         clients: Mutex::new(vec![]),
                         files,
                         portraits,
+                        icons,
                     });
                     let i = inner.clone();
                     thread::Builder::new().name("uro-overlay".into()).spawn(move || {
@@ -102,6 +105,15 @@ fn respond(s: &mut TcpStream, code: u16, kind: &str, cache: &str, body: &[u8]) {
     let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(body)).and_then(|_| s.flush());
 }
 
+/// A picture from Uro's cache, or 404 when it isn't there (or isn't really a picture).
+fn picture(s: &mut TcpStream, file: Option<PathBuf>) {
+    let bytes = file.and_then(|f| std::fs::read(f).ok()).unwrap_or_default();
+    match crate::img::mime(&bytes) {
+        Some(kind) => respond(s, 200, kind, "max-age=86400", &bytes),
+        None => respond(s, 404, "text/plain", "no-store", b""),
+    }
+}
+
 fn handle(mut s: TcpStream, inner: &Inner) {
     let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
@@ -151,14 +163,11 @@ fn handle(mut s: TcpStream, inner: &Inner) {
     }
     if let Some(id) = path.strip_prefix("/portrait/") {
         let ok = id.len() >= 2 && id.len() <= 3 && (id.starts_with('k') || id.starts_with('s')) && id[1..].bytes().all(|b| b.is_ascii_digit());
-        if ok {
-            if let Ok(b) = std::fs::read(inner.portraits.join(format!("{id}.png"))) {
-                if let Some(kind) = crate::img::mime(&b) {
-                    return respond(&mut s, 200, kind, "max-age=86400", &b);
-                }
-            }
-        }
-        return respond(&mut s, 404, "text/plain", "no-store", b"");
+        return picture(&mut s, ok.then(|| inner.portraits.join(format!("{id}.png"))));
+    }
+    if let Some(name) = path.strip_prefix("/icon/") {
+        let ok = !name.is_empty() && name.len() <= 120 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        return picture(&mut s, ok.then(|| inner.icons.join(name)));
     }
     match inner.files.iter().find(|f| f.path == path) {
         Some(f) => respond(&mut s, 200, f.kind, "no-store", f.body),
@@ -190,6 +199,7 @@ mod tests {
         let mut png = vec![0x89, b'P', b'N', b'G'];
         png.resize(120, 1);
         std::fs::write(dir.join("k28.png"), &png).unwrap();
+        std::fs::write(dir.join("perk_Ace_In-Hand"), &png).unwrap();
         std::fs::write(
             dir.join("k3.png"),
             b"<html>not a picture, just pretending to be one, long enough to pass the size check......",
@@ -207,9 +217,9 @@ mod tests {
                 body: b"// logic",
             },
         ];
-        let a = Overlay::start(47990, 10, files, dir.clone()).unwrap();
+        let a = Overlay::start(47990, 10, files, dir.clone(), dir.clone()).unwrap();
         // a second server moves to the next free port, like the Node version did
-        let b = Overlay::start(a.port, 10, vec![], dir.clone()).unwrap();
+        let b = Overlay::start(a.port, 10, vec![], dir.clone(), dir.clone()).unwrap();
         assert!(b.port > a.port);
         let p = a.port;
         assert_eq!(a.url(), format!("http://127.0.0.1:{p}/overlay"));
@@ -221,6 +231,11 @@ mod tests {
         assert_eq!(get(p, "/portrait/k3", None).0, 404, "only real pictures");
         assert_eq!(get(p, "/portrait/k99", None).0, 404);
         assert_eq!(get(p, "/portrait/..%2Fmain", None).0, 404);
+        assert_eq!(get(p, "/icon/perk_Ace_In-Hand", None), (200, png.clone()));
+        assert_eq!(get(p, "/icon/nothing", None).0, 404);
+        assert_eq!(get(p, "/icon/k28.png", None).0, 404, "no dots, so no way out of the folder");
+        assert_eq!(get(p, "/icon/..", None).0, 404);
+        assert_eq!(get(p, "/overlay?show=today", None).0, 200);
         assert_eq!(get(p, "/overlay", Some("evil.example:80")).0, 403);
         assert_eq!(get(p, "/overlay", Some(&format!("localhost:{p}"))).0, 200);
         a.push("{\"matches\":[],\"secretless\":true}");

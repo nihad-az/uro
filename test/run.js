@@ -42,12 +42,33 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     for (let i = 0; i < 5; i++) r = L.applyAdd(d, { c: 'k0', k: 4 }, 10 + i);
     assert.ok(r.milestone); assert.strictEqual(r.streak, 5);
   });
-  await t('ironman resets on a loss', () => {
-    const d = { matches: [], state: L.normState({}) };
-    const ch = { id: 'c1', type: 'ironman', role: 'k', created: 0, order: ['k1', 'k2', 'k3'] };
-    L.applyAdd(d, { c: 'k1', k: 4 }, 1); L.applyAdd(d, { c: 'k2', k: 4 }, 2);
-    assert.strictEqual(L.progress(ch, d).n, 2);
-    L.applyAdd(d, { c: 'k3', k: 0 }, 3); assert.strictEqual(L.progress(ch, d).n, 0);
+  await t('challenges: win with each, a number of wins, a loss that starts it over', () => {
+    const d = { matches: [], state: L.normState({ settings: { killerWin: 4 }, challenges: [{ id: 'c1', type: 'goal', role: 'k', goal: 'each', chars: ['k1', 'k2', 'k3', 's1', 'nope'], win: 3 }, { id: 'c2', type: 'goal', role: 'k', goal: 'wins', target: 2, reset: true, since: 2 }, { id: 'old', type: 'ironman', role: 'k', order: ['k1'] }], active: 'c1' }) };
+    const [a, b] = d.state.challenges, p = c => { const { n, of, best, done } = L.goalProgress(c, d); return [n, of, best, done]; };
+    assert.deepStrictEqual(a.chars, ['k1', 'k2', 'k3']); assert.strictEqual(b.chars.length, R.ids('k').length); assert.strictEqual(d.state.challenges.length, 3, 'old kinds stay in the file');
+    assert.deepStrictEqual([L.goalName(a), L.goalName(b)], ['3 killers', '2 wins in a row']);
+    L.applyAdd(d, { c: 'k1', k: 3 }, 1); L.applyAdd(d, { c: 'k2', k: 4 }, 2); L.applyAdd(d, { c: 'k3', k: 0 }, 3); L.applyAdd(d, { c: 'k1', k: 8, mode: 'duo' }, 4); L.applyAdd(d, { c: 's1', e: true }, 5);
+    assert.deepStrictEqual(p(a), [2, 3, 2, 0]); assert.deepStrictEqual(p(b), [0, 2, 1, 0]);
+    L.applyAdd(d, { c: 'k2', k: 4 }, 6); const r = L.applyAdd(d, { c: 'k3', k: 3 }, 7); // finishes both; it stays finished after a loss
+    assert.ok(r.goal && /Challenge complete: 3 killers/.test(r.toast)); L.applyAdd(d, { c: 'k3', k: 0 }, 8);
+    assert.deepStrictEqual(p(a), [3, 3, 3, 7]); assert.deepStrictEqual(p(b), [2, 2, 2, 7]);
+    d.matches = d.matches.filter(m => m.t !== 7); assert.deepStrictEqual(p(a), [2, 3, 2, 0]); // undoing takes it back
+    assert.strictEqual(L.normState({ challenges: [{ id: 'x', type: 'streak', role: 'k' }], active: 'x' }).active, null);
+  });
+  await t('stats: all time next to the last 30 days, best and worst', () => {
+    const d = { matches: [], state: L.normState({}) }; let n = 0;
+    for (let i = 0; i < 6; i++) { L.applyAdd(d, { c: 'k1', k: 4 }, ++n); L.applyAdd(d, { c: 'k2', k: i ? 1 : 3 }, ++n); } L.applyAdd(d, { c: 'k3', k: 0 }, ++n); L.applyAdd(d, { c: 'k3', k: 8, mode: 'duo' }, ++n); L.applyAdd(d, { c: 's1', e: true }, ++n);
+    const s = L.stats(d, 'k', 12); assert.deepStrictEqual([s.all, s.recent], [{ trials: 13, wins: 7, kills: 32 }, { trials: 2, wins: 0, kills: 1 }]);
+    assert.deepStrictEqual([s.best.id, s.worst.id, s.chars.length, s.spread], ['k1', 'k2', 3, [1, 5, 0, 1, 6]]);
+    assert.strictEqual(L.stats(d, 's', 0).best, null); assert.strictEqual(L.stats({ matches: [], state: d.state }, 'k', 0).all.trials, 0);
+  });
+  await t('the today, challenge and build cards', () => {
+    const now = Date.now(), d = { matches: [], state: L.normState({ challenges: [{ id: 'c', type: 'goal', role: 'k', goal: 'wins', target: 4, name: '<b>Mine' }], active: 'c', build: { role: 'k', char: 'k3', item: { k: 'power:X', n: 'Blink' }, addons: [{ k: 'addon:a"><', n: 'bad' }, null], perks: [{ k: 'perk:Ace_In_The_Hole', n: '<i>Ace' }] } }) };
+    L.applyAdd(d, { c: 'k3', k: 4 }, now - 9 * 864e5); L.applyAdd(d, { c: 'k3', k: 4 }, now); L.applyAdd(d, { c: 's1', mode: 'squad', n: 0 }, now + 1);
+    const more = JSON.parse(JSON.stringify(L.overlayData(d))).more, card = (s, at) => L.cardHTML(s, more, d.state.settings, { portrait: id => '/portrait/' + id, icon: k => '/icon/' + k }, at);
+    assert.match(card('today', now), /2 trials · 50% won/); assert.match(card('today', now + 3 * 864e5), /No trials yet/);
+    assert.match(card('challenge'), /bMine<.*width:50\.0%.*<b>2<\/b> of 4/s); assert.match(card('build'), /The Nurse.*iAce/s); assert.ok(!/bad|<b>Mine/.test(card('build') + card('challenge')));
+    assert.match(L.cardHTML('challenge', L.moreData({ matches: [], state: L.normState({}) }), d.state.settings, {}), /Start one/);
   });
   await t('2v8 never holds a killer that is not in 2v8', () => {
     assert.strictEqual(L.normState({ settings: { mode: { k: 'duo' }, last: { k: 'k44' } } }).settings.mode.k, 'solo');

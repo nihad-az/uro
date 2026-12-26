@@ -34,6 +34,8 @@
     setHotkeys: keys => call('set_hotkeys', { keys }),
     onHotkey: cb => T.event.listen('uro-hotkey', e => cb(e.payload)),
     copyText: text => call('copy_text', { text }),
+    copyPicture: png => call('copy_picture', { png }),
+    savePicture: (name, png) => call('save_picture', { name, png }),
     openUrl: url => call('open_url', { url }),
     reveal: path => call('reveal', { path }),
     openFolder: path => call('open_folder', { path }),

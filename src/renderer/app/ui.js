@@ -61,10 +61,11 @@ export function setPortrait(el, id, size, done) {
 }
 /* every <span class="mp" data-pid="k28"> inside box */
 export const fillPortraits = box => at(box).querySelectorAll('[data-pid]').forEach(el => setPortrait(el, el.dataset.pid, 'sm'));
+export const icons = {}; // the perk, item and add-on icons already here, by key
 /* perk, item and add-on icons: list = [{ key, img, name }] for elements with data-ic="key" */
 export function setIcons(list, box) {
   return api.icons(list).then(got => {
-    for (const [k, u] of Object.entries(got || {})) if (u) (box ? at(box) : document).querySelectorAll(`[data-ic="${CSS.escape(k)}"]`).forEach(el => { picture(el, u); el.classList.add('has'); });
+    for (const [k, u] of Object.entries(got || {})) if (u) { icons[k] = u; (box ? at(box) : document).querySelectorAll(`[data-ic="${CSS.escape(k)}"]`).forEach(el => { picture(el, u); el.classList.add('has'); }); }
   });
 }
 export const iconBox = (key, name, cls) => `<span class="ic${cls ? ' ' + cls : ''}" data-ic="${esc(key)}"><span class="ph">${esc((name || '?').slice(0, 1))}</span></span>`;

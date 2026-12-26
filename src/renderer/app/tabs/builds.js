@@ -1,12 +1,12 @@
 /* Randomizer: random builds, with any slot chosen by you.
    Click a slot to choose it yourself (it stays on every roll); click its lock to make it random again.
    Killer: killer, power add-ons, 4 perks. Survivor: item, add-ons, 4 perks (no character: it doesn't matter who you play). */
-import { $, B, cname, esc, toast } from '../env.js';
+import { $, B, L, cname, esc, toast } from '../env.js';
 import { S, api, render, st } from '../state.js';
 import { RARITY, html, iconBox, link, onPick, pressed, replay, setIcons, setPortrait } from '../ui.js';
 import { openList, openPicker, pickerOpen } from '../picker.js';
 
-let role = null, build = null, game = null, error = null, rolling = false;
+let role = null, build = null, game = null, error = null, rolling = false, again = true; // again: the first time, show the build from last time
 const kept = new Set(); // the slots you picked or locked: char, item, a0, a1, p0-p3
 const icon = (kind, x) => kind + ':' + x.id;
 
@@ -26,7 +26,7 @@ function slot(kind, x, name, lockAs = name) { // a killer's power is part of the
   return `<div class="bslot ${kind}${x.ra ? ' r-' + x.ra : ''}${on ? ' kept' : ''}" data-slot="${name}" tabindex="0" role="button" aria-label="${esc(x.n)}: choose another">${iconBox(icon(kind, x), x.n)}${lock(lockAs, on)}<b>${esc(x.n)}</b>${small.map(t => `<small>${t}</small>`).join('')}<div class="tip">${x.d || ''}</div></div>`;
 }
 export function renderBuilds() {
-  role = role || st().settings.main.role || S.role;
+  role = role || (st().build || {}).role || st().settings.main.role || S.role;
   pressed('#bRole', 'r', role);
   html('#bCredit', `Game data: ${link('https://dbd.tricky.lol/', 'dbd.tricky.lol')} · icons: ${link('https://deadbydaylight.wiki.gg/', 'Dead by Daylight Wiki')}`);
   if (!build && !error && !rolling) { rolling = true; roll().finally(() => { rolling = false; }); } // first visit: roll one right away
@@ -39,14 +39,27 @@ export function renderBuilds() {
     <div class="bperks">${b.perks.map((x, i) => slot('perk', x, 'p' + i)).join('')}</div>`);
   if (!changed) return;
   if (killer) setPortrait('#bPic', b.char, 'lg');
-  setIcons([[main, b.item], ...b.addons.map(a => ['addon', a]), ...b.perks.map(p => ['perk', p])].filter(x => x[1]).map(([k, x]) => ({ key: icon(k, x), img: x.img, name: x.n })), '#build');
+  setIcons([[main, b.item], ...b.addons.map(a => ['addon', a]), ...b.perks.map(p => ['perk', p])].filter(x => x[1]).map(([k, x]) => ({ key: icon(k, x), img: x.img, name: x.n })), '#build').finally(() => keepBuild(b));
+}
+/* the build is saved once its pictures are here: for the OBS build card, and so it's still there next time */
+function keepBuild(b) {
+  if (b !== build) return; // already rolled again
+  const x = (kind, y) => y && { k: icon(kind, y), n: y.n }, out = L.cleanBuild({ role: b.role, char: b.char, item: x(b.role === 'k' ? 'power' : 'item', b.item), addons: b.addons.map(a => x('addon', a)), perks: b.perks.map(p => x('perk', p)) });
+  if (JSON.stringify(out) !== JSON.stringify(st().build)) api.setBuild(out);
+}
+/* the build from last time, as slots to roll with */
+function lastBuild() {
+  const b = st().build; if (!b || b.role !== role) return null;
+  const id = x => x ? x.k.slice(x.k.indexOf(':') + 1) : null, pool = role === 'k' ? (game.powers[b.char] || { addons: [] }).addons : game.addons;
+  return { char: b.char, item: game.items.find(i => i.id === id(b.item)), perks: b.perks.map(p => game.perks[id(p)] || null), addons: b.addons.map(a => pool.find(y => y.id === id(a)) || null) };
 }
 
 /* ---------- rolling ---------- */
 const keep = (list, prefix) => list.map((x, i) => kept.has(prefix + i) ? x : null);
 async function roll() {
   if (!(await loadGame())) return;
-  const old = build && build.role === role ? { char: kept.has('char') ? build.char : null, item: kept.has('item') ? build.item : null, perks: keep(build.perks, 'p'), addons: keep(build.addons, 'a') } : {};
+  const old = build && build.role === role ? { char: kept.has('char') ? build.char : null, item: kept.has('item') ? build.item : null, perks: keep(build.perks, 'p'), addons: keep(build.addons, 'a') } : !build && again ? lastBuild() || {} : {};
+  again = false;
   replay('#build', 'rolling'); build = B.randomBuild(game, role, old); render();
 }
 /* choosing a slot yourself */

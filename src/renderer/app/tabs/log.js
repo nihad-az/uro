@@ -1,7 +1,7 @@
 /* Log: pick who you play, click the result, watch the ring. */
 import { $, CH, L, ROLE, cname, esc, ids, toast } from '../env.js';
 import { S, api, render, setSetting, st, win } from '../state.js';
-import { arm, bindCheck, bindValue, check, html, list, loadPortrait, onPick, pressed, setPortrait, show, text, value } from '../ui.js';
+import { arm, bindCheck, bindValue, check, html, list, loadPortrait, onPick, plural, pressed, setPortrait, show, text, value } from '../ui.js';
 import { eggOn, uroNow } from '../wesker.js';
 import { pal } from '../look.js';
 import { renderSuggest } from '../suggest.js';
@@ -38,12 +38,16 @@ export function renderLog() {
   renderRecent();
 }
 
-let ringKey = '', behindKey = '';
+let ringKey = '', behindKey = '', shown = null;
+export const ringNow = () => shown; // what the ring shows, for the Share picture
 function renderRing(s, role, md, c) {
   const mine = md === 'squad' ? L.squadOf(S.data.matches, s.squad.names) : L.stream(S.data.matches, role, md), all = L.run(mine, st()); // squads: this group of teammates only
   // solo: the ring is the selected character's streak (with anything you brought in); 2v8 / squad: the team streak
   const r = md === 'solo' ? L.charStreak(S.data, c) : all, today = L.today(mine), won = today.filter(win).length;
   const uro = (md === 'solo' || eggOn()) && uroNow().on, p = uro ? null : pal(), key = [role + md, r.cur, uro ? 'uro' : p.wesker ? 'w' : p.id + p.a + p.b].join(':');
+  shown = { n: r.cur, uro, who: md === 'duo' ? [c, s.duo.c] : [c], title: md === 'duo' ? '2v8 duo' : md === 'squad' ? 'Squad escapes' : cname(c),
+    sub: [s.name, ...(md === 'duo' ? [s.duo.name] : md === 'squad' ? L.squadNames(s.squad.names) : [])].filter(Boolean).join(' & '),
+    facts: [[r.best, 'Best streak'], ...(today.length ? [[`${won}–${today.length - won}`, 'Today']] : []), ...(r.trials ? [[Math.round(r.wins / r.trials * 100) + '%', role === 'k' ? 'Win rate' : 'Escaped']] : [])] };
   if (key !== ringKey) { // only when the streak or colours change, so the liquid keeps flowing
     const [was, n] = ringKey.split(':');
     $('#gauge').innerHTML = L.gaugeSVG(r.cur, 'main', { prev: was && was[0] === role ? +n : r.cur, see: md !== 'duo', pal: p }); ringKey = key;
@@ -71,7 +75,7 @@ function renderBehind(who) {
 }
 function renderRecent() {
   const ms = S.data.matches;
-  text('#logCount', ms.length ? ms.length + ' trials logged' : '');
+  text('#logCount', ms.length ? plural(ms.length, 'trial') + ' logged' : '');
   list('#recent', ms.slice(-8).reverse().map(m => { const k = kindOf(m);
     return [m.t, `<li><span class="pill${win(m) ? ' w' : ''}">${k.pill(m)}</span><span>${esc(cname(m.c) + (k.note ? k.note(m) : m.a ? ' · adept' : ''))}</span><time>${time(m.t)}</time><button class="x" type="button" data-del="${m.t}" aria-label="Delete">×</button></li>`]; }), '<li class="empty">No trials yet.</li>');
 }
@@ -84,7 +88,7 @@ onPick('#recent', 'del', t => api.deleteMatch(+t));
 arm('#delLogs', 'Delete logs', () => { S.mood = null; api.deleteLogs(); });
 addEventListener('keydown', e => {
   const a = document.activeElement, tag = (a && a.tagName) || '';
-  if (S.view !== 'log' || !S.data || pickerOpen() || e.ctrlKey || e.metaKey || e.altKey || /SELECT|TEXTAREA/.test(tag) || (tag === 'INPUT' && a.type !== 'checkbox')) return;
+  if (S.view !== 'log' || !S.data || pickerOpen() || !$('#share').hidden || e.ctrlKey || e.metaKey || e.altKey || /SELECT|TEXTAREA/.test(tag) || (tag === 'INPUT' && a.type !== 'checkbox')) return;
   const key = e.key.toLowerCase(), digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || ''), n = digit ? +digit[1] : /^[0-9]$/.test(key) ? +key : -1; // top row or numpad
   const solo = S.role === 's' && mode() === 'solo';
   if (n >= 0 && n <= (kind().max || 4)) logResult(n);

@@ -165,6 +165,8 @@ If a site redesigns and a tab shows an error, the reading code is in `src/feeds.
 2. In OBS: **Sources › + › Browser**.
 3. URL `http://127.0.0.1:47821/overlay`, width **480**, height **150**.
 
+There are three more cards, each with its own link (the **Overlay** tab copies them): `?show=today` (480 × 130), `?show=challenge` (480 × 130, the challenge picked in Streaks › Challenges) and `?show=build` (480 × 230, the build on the Randomizer tab).
+
 The overlay updates the moment you log a trial and does a dodge-blur animation every 5 wins. If port 47821 is busy, Uro picks the next free one; the **Overlay** tab always shows the right link.
 
 ## Your data
@@ -194,7 +196,7 @@ src/core/            Uro's engine, running inside the window:
   feeds.js             codes and queue times        social.js    UroWesk uploads and live alerts
   dbd.js / icons.js    game data and icons          portraits.js character portraits
   backups.js / xlsx.js dated backups + spreadsheets updater.js / usage.js
-src/shared/          roster and streak/challenge logic, shared by app, overlay and website demo
+src/shared/          roster, streaks, stats, challenges and overlay cards, shared by app, overlay and website demo
 src/overlay/         the OBS overlay page
 src-tauri/           the Rust app: tray, start with the computer, files, web requests, notifications,
   src/                 main.rs starts it; app, disk, web, desk, spotify, update: one job each
@@ -242,6 +244,9 @@ On first launch Uro asks **Who do you main?** Killer, Survivor, or keep the defa
 - **Streaks tab:** your current and best streak with every character, sortable by current, best, most played or name. Click one to play them.
 - **Bring in your streaks:** coming from a spreadsheet or another tracker? On the Streaks tab click "Bring in my streaks" and type your current streak and best ever for each character. Uro carries on from those numbers: a win adds to the current streak, a loss resets it, and your best ever stays.
 - **Custom theme** (Theme tab): your own main and second colours, background (veins or fog and embers), font (typewriter or Dead by Daylight) and cursor (Wesker, blade or rounded). Your main stays in the menu.
+- **Stats (Streaks › Stats):** win rate, kills per trial, how your trials end, and your best and worst characters (from 5 trials each), the last 30 days next to all time. Solo trials.
+- **Challenges (Streaks › Challenges):** win once with each character, or a number of wins; pick the characters, what counts as a win, whether a loss starts it over, and whether earlier logs count. Progress is worked out from your logs, so undo and delete just work.
+- **Share:** the button on the ring makes a picture of your streak to copy or save. Nothing is uploaded.
 - **A streak per squad:** each group of teammates keeps its own squad streak. Same names in any order or capitalisation are the same squad ("Meg, Kate" = "kate & meg"); squads with no names are grouped as randoms. The ring, the overlay and the Streaks tab (Squads) follow the names you've typed.
 - **Spreadsheet backups:** every backup in Documents › Uro Backups now comes with an .xlsx of the same name: Summary (totals plus every killer and survivor), Killers, Survivors, Squads and All trials (made by `src/xlsx.js`, no extra packages).
 - **Uroboros easter egg:** seven quick clicks on the URO sunglasses (app and website) give 7 seconds of Uroboros mode on any theme, custom ones included, then the glow drains and the colours glide back to yours. (It used to be three clicks for the Wesker look.)

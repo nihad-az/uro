@@ -1,0 +1,27 @@
+/* The extra OBS cards (today, challenge, Randomizer build): used by the overlay page and by the preview in the window.
+   Their HTML is cardHTML in logic.js; the card's frame, colours and type come from .ov on both sides. */
+.ov.today,.ov.goal,.ov.bcard{box-sizing:border-box;padding:14px 18px;min-height:96px}
+.ov.goal>div{flex:1;min-width:0}
+.ov .score{font-size:58px;line-height:1;font-weight:400;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap;padding-right:6px}
+.ov.fdbd .score{font-family:'Roboto Condensed',Arial,sans-serif;font-weight:700}
+.ov .score i{font-style:normal;color:var(--acc2,#ff3b50);padding:0 4px}
+.ov .dots{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;min-height:12px}
+.ov .dots i{width:12px;height:12px;border-radius:50%;box-sizing:border-box;border:2px solid #8f8a84}
+.ov .dots i.w{background:var(--acc,#d71a2e);border-color:var(--acc2,#ff3b50)}
+.ov .pbar{height:12px;margin:11px 0 9px;background:#ffffff1c;border-radius:3px;overflow:hidden}
+.ov .pbar i{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--acc,#d71a2e);transition:width .6s cubic-bezier(.3,.7,.3,1)}
+.ov.goal.done .pbar i{background:var(--sec,#c9a24a)}
+.ov.goal .l2 b{font-size:19px;font-weight:400;color:#fff}
+.ov.bcard{display:block}
+.ov .bhead{display:flex;align-items:center;gap:10px;min-height:48px}
+.ov .bhead .t{flex:1;min-width:0}
+.ov .bpic{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;background:#000;box-shadow:0 0 0 2px var(--acc,#d71a2e)}
+.ov .bi{display:block;text-align:center}
+.ov .bi small{display:block;font-size:12px;line-height:1.15;color:#ece6dc}
+.ov .bi .bimg{display:block;position:relative;width:100%;height:100%;object-fit:contain}
+.ov .bi.g{flex:none;width:44px;height:44px;box-sizing:border-box;background:#ffffff12;border:1px solid #ffffff2e}
+.ov .bi.g small{display:none}
+.ov .bperk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.ov .bi.p{position:relative;padding-top:66px}
+.ov .bi.p .bimg{position:absolute;top:0;left:50%;width:62px;height:62px;margin-left:-31px}
+.ov .bi.p::before{content:"";position:absolute;top:8px;left:50%;width:46px;height:46px;margin-left:-23px;box-sizing:border-box;transform:rotate(45deg);background:color-mix(in srgb,var(--acc,#d71a2e) 24%,#0b0c0e);border:2px solid color-mix(in srgb,var(--acc,#d71a2e) 75%,#000)}

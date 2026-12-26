@@ -7,6 +7,7 @@ import { applyTheme } from './look.js';
 import { renderShell } from './shell.js';
 import { renderSpot } from './spotify.js';
 import { renderLog } from './tabs/log.js';
+import './share.js';
 import { renderStreaks } from './tabs/streaks.js';
 import { renderAdepts } from './tabs/adepts.js';
 import { renderCodeBadge, renderCodes } from './tabs/codes.js';

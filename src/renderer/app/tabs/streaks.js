@@ -1,8 +1,12 @@
-/* Streaks: every character's own streak, every squad's, and bringing in streaks from before Uro. */
+/* Streaks: every character's own streak, every squad's, and bringing in streaks from before Uro.
+   Its other two pages are in stats.js and challenges.js. */
 import { $, $$, CH, L, esc, ids, toast } from '../env.js';
 import { S, render, setSetting, setState, st } from '../state.js';
+import { renderStats } from './stats.js';
+import { renderChallenges } from './challenges.js';
 import { bindValue, fillPortraits, list, onPick, plural, pressed, show, text, value } from '../ui.js';
 
+let page = 'streaks'; // 'streaks' | 'stats' | 'challenges'
 let who = null, editing = false; // who: 'k' | 's' | 'q' (squads)
 const SORT = { cur: (a, b) => b.cur - a.cur || b.best - a.best, best: (a, b) => b.best - a.best || b.cur - a.cur, trials: (a, b) => b.trials - a.trials, name: (a, b) => a.name.localeCompare(b.name) };
 
@@ -14,6 +18,10 @@ const played = (x, word) => `${plural(x.trials, 'trial')} · ${Math.round(x.wins
 const field = (id, k, label, v) => `<label><span>${label}</span><input type="number" min="0" max="99999" inputmode="numeric" data-imp="${id}" data-k="${k}" value="${v}" placeholder="0"></label>`;
 
 export function renderStreaks() {
+  pressed('#skPage', 'p', page);
+  show('#skStreaks', page === 'streaks'); show('#skStats', page === 'stats'); show('#skChallenges', page === 'challenges');
+  if (page === 'stats') return renderStats(st().settings.main.role || S.role);
+  if (page === 'challenges') return renderChallenges();
   const s = st().settings; who = who || s.main.role || S.role;
   pressed('#skRole', 'r', who);
   show('#skEdit', !editing && who !== 'q'); show('#skBar', editing); $('#skSort').disabled = editing;
@@ -39,6 +47,7 @@ function renderSquads() {
     '<p class="hint">No squad trials yet. On the Log tab pick Survivor, then Squad, and type your teammates\' names.</p>');
 }
 
+onPick('#skPage', 'p', p => { page = p; render(); });
 onPick('#skRole', 'r', r => { if (!editing) { who = r; render(); } });
 bindValue('#skSort', (s, v) => { s.skSort = v; }); // saved, so it survives restarts and updates
 $('#skEdit').onclick = () => { editing = true; render(); const f = $('#skList input'); if (f) f.focus(); };

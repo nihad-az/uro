@@ -47,8 +47,8 @@ svg text{font-family:'Special Elite','Courier New',monospace}
 .ov.uro .op{opacity:.45;filter:sepia(.6) saturate(2.5) hue-rotate(-25deg) brightness(.9)}
 .ov.themed{border-left-color:var(--acc);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 16%,#0b0c0ee8),#0b0c0ee8 55%)}
 .ov.themed .t{color:#fff;text-shadow:0 0 12px color-mix(in srgb,var(--acc) 60%,transparent)}
-
 </style>
+<link rel="stylesheet" href="/shared/overlay.css">
 </head>
 <body>
 <div id="root"><div class="off">Waiting for Uro…</div></div>
@@ -58,11 +58,26 @@ svg text{font-family:'Special Elite','Courier New',monospace}
 <script>
 {
   const L = window.UroLogic, root = document.getElementById('root');
+  const asked = new URLSearchParams(location.search).get('show'), show = L.SHOWS.includes(asked) ? asked : 'streak'; // /overlay?show=today and so on
+  const pics = { portrait: id => '/portrait/' + id, icon: k => '/icon/' + k.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 120) };
   let data = null, lastStreak = null, shown = null, lastKey = '';
+  /* the today, challenge and build cards */
+  function renderCard() {
+    const h = L.cardHTML(show, data.more, data.state.settings, pics), old = root.querySelector('.ov');
+    if (h === lastKey && old) return;
+    lastKey = h;
+    const t = document.createElement('div'); t.innerHTML = h;
+    const was = old && root.querySelector('.pbar i'), bar = t.querySelector('.pbar i'), to = bar && bar.style.width;
+    if (was && bar) bar.style.width = was.style.width; // start from the old length, so the bar slides
+    root.replaceChildren(...t.childNodes);
+    if (was && bar) { void bar.offsetWidth; bar.style.width = to; }
+    root.querySelectorAll('img').forEach(i => { i.onerror = () => { i.style.visibility = 'hidden'; }; });
+  }
   function render() {
-    if (!data) return;
+    if (!data || !data.state) return;
+    if (show !== 'streak') return renderCard();
     const v = L.overlayModel(data), u = v.mode === 'solo' ? L.uroboros(data, v.o.role === 'auto' ? null : v.o.role) : { on: false };
-    const opts = { portrait: id => '/portrait/' + id };
+    const opts = { portrait: pics.portrait };
     const key = L.overlayHTML(data, 'obs', null, opts);
     if (key === lastKey && root.firstElementChild && root.firstElementChild.classList.contains('ov')) return; // nothing changed: keep the liquid flowing
     lastKey = key;

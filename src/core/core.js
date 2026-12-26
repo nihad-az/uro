@@ -211,6 +211,11 @@
       setSteamKey: async k => { store.data.secret.steamKey = String(k || '').trim().slice(0, 64); store.save(); broadcast({ toast: k ? 'Steam key saved on this PC' : 'Steam key removed' }); return { ok: true }; },
       steamSync: () => runSteamSync(false),
       copyText: async s => { await host.copyText(String(s || '').slice(0, 5e6)); return { ok: true }; },
+      // the streak picture (share.js): a PNG as base64
+      copyPicture: png => host.copyPicture(png).then(() => ({ ok: true }), e => ({ ok: false, error: String(e.message || e) })),
+      savePicture: (name, png) => host.savePicture(name, png).then(ok => ({ ok }), e => ({ ok: false, error: String(e.message || e) })),
+      // the build on the Randomizer tab, for its OBS card and the next start
+      setBuild: async b => { store.data.state.build = L.cleanBuild(b); store.save(); broadcast(); return { ok: true }; },
       openExternal: async url => { if (/^https:\/\//.test(String(url))) await host.openUrl(String(url)); return { ok: true }; },
       showDataFile: async () => { await host.reveal(store.file); return { ok: true }; },
       importData: async d => {
@@ -293,7 +298,7 @@
 
   /* window.uro is needed the moment app.js loads, before the data file is read: each call waits for start(). */
   function lazyApi(ready) {
-    const names = ['get', 'addMatch', 'deleteMatch', 'undo', 'setState', 'setSteamKey', 'steamSync', 'copyText', 'openExternal', 'showDataFile', 'importData', 'wipe', 'refreshFeeds', 'portrait', 'installUpdate', 'deleteLogs', 'backupNow', 'openBackups', 'restoreBackup', 'randomBuild', 'gameData', 'icons', 'refreshShrine', 'setStartup', 'quit', 'mediaWatch', 'mediaCmd', 'mediaOpen', 'mediaSearch', 'mediaLyrics'];
+    const names = ['get', 'addMatch', 'deleteMatch', 'undo', 'setState', 'setSteamKey', 'steamSync', 'copyText', 'copyPicture', 'savePicture', 'setBuild', 'openExternal', 'showDataFile', 'importData', 'wipe', 'refreshFeeds', 'portrait', 'installUpdate', 'deleteLogs', 'backupNow', 'openBackups', 'restoreBackup', 'randomBuild', 'gameData', 'icons', 'refreshShrine', 'setStartup', 'quit', 'mediaWatch', 'mediaCmd', 'mediaOpen', 'mediaSearch', 'mediaLyrics'];
     const api = {};
     for (const n of names) api[n] = (...a) => ready.then(x => x[n](...a));
     api.onData = cb => { ready.then(x => x.onData(cb)); };

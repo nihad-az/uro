@@ -53,6 +53,11 @@ fn overlay_files() -> Vec<overlay::File> {
             kind: JS,
             body: include_bytes!("../../src/shared/themes.js"),
         },
+        overlay::File {
+            path: "/shared/overlay.css",
+            kind: "text/css; charset=utf-8",
+            body: include_bytes!("../../src/shared/overlay.css"),
+        },
     ]
 }
 
@@ -105,7 +110,7 @@ fn main() {
             let data_dir = app.path().config_dir()?.join("Uro");
             let docs_dir = app.path().document_dir().or_else(|_| app.path().home_dir())?;
             std::fs::create_dir_all(&data_dir)?;
-            let overlay = overlay::Overlay::start(47821, 10, overlay_files(), data_dir.join("portraits")).ok();
+            let overlay = overlay::Overlay::start(47821, 10, overlay_files(), data_dir.join("portraits"), data_dir.join("icons")).ok();
             let http = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(10)).user_agent(UA).build();
             app.manage(Uro {
                 guard: files::Guard::new(vec![data_dir.clone(), docs_dir.join("Uro Backups")]),
@@ -185,6 +190,8 @@ fn main() {
             desk::notify,
             desk::set_hotkeys,
             desk::copy_text,
+            desk::copy_picture,
+            desk::save_picture,
             desk::open_url,
             desk::reveal,
             desk::open_folder,
