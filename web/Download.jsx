@@ -59,6 +59,7 @@ export const FAQ = [
   ['Why does my computer warn me?', 'Uro isn’t code-signed yet, so Windows SmartScreen warns the first time. The First launch steps get you past it.']
 ];
 const LOG = [
+  ['0.17', ['Much lighter on your computer: the moving background costs far less to draw, and it stops completely while you’re in the game.', 'A switch in Theme to keep the background still.', 'Logging a trial is quicker, most of all with thousands of logs.', 'The OBS overlay gets only what it shows.']],
   ['0.16', ['The Spotify bar at the bottom is slimmer, and you can pick it in full screen too: the button at the top right of the panel moves it.', 'Lyrics can be made bigger or smaller with A− and A+, and their resize handle is easier to see.']],
   ['0.15', ['The Spotify panel can be resized: drag its edge. In a smaller window it’s now a bar at the bottom, so you don’t need full screen.', 'Lyrics that follow the song; click a line to jump there. They have their own switch, because Uro asks lrclib.net for them.', 'A volume slider for Spotify only, and a search box that opens in Spotify.', 'Song covers no longer show Spotify’s logo underneath.']],
   ['0.14', ['Spotify on the Log page: see what’s playing and skip, pause, shuffle or repeat without leaving Uro. It talks to the Spotify app on your computer, no Spotify login and nothing sent anywhere. Turn it on when Uro asks, or in Settings.', 'The update bar no longer disappears if an update can’t install by itself; it offers the download instead.']],

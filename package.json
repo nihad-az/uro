@@ -1,7 +1,7 @@
 {
   "name": "uro",
   "productName": "Uro",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Dead by Daylight streak, adept and challenge tracker by UroWesk",
   "author": "UroWesk",
   "license": "UNLICENSED",
@@ -11,6 +11,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "test": "node test/run.js",
+    "test:ui": "node test/ui.js",
     "test:rust": "cd src-tauri/uro-sys && cargo test",
     "site": "node scripts/build-site.js && node scripts/build-web.js",
     "web": "node scripts/build-web.js"
@@ -18,6 +19,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0",
     "esbuild": "0.28.2",
+    "playwright-core": "1.63.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   }

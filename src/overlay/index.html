@@ -78,6 +78,7 @@ svg text{font-family:'Special Elite','Courier New',monospace}
     es.onerror = () => { root.innerHTML = '<div class="off">Uro isn\'t running. Start Uro and this overlay reconnects on its own.</div>'; };
   }
   connect();
+  L.flow(root, () => false);
   /* "Today" follows this computer's clock: re-draw exactly at midnight, when OBS shows the source again,
      and once a minute in case the PC slept through midnight. */
   function atMidnight() { const n = new Date(), next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1); setTimeout(() => { render(); atMidnight(); }, next - n); }

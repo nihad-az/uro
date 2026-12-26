@@ -42,12 +42,12 @@
       update: updateState, usageOn: !!CFG.statsApi, os: info.os, startup,
       spotify: host.mediaWatch ? { installed: !!info.spotify } : null // null: no Spotify panel here (the website demo)
     });
-    let pushTimer = null;
+    let pushTimer = null, pushed = '';
     function broadcast(meta) {
       const d = appData();
       for (const cb of listeners) { try { cb(d, meta || null); } catch (e) { console.error(e); } }
-      // the OBS overlay gets the streak data only (no secrets), a moment later so a burst of changes is one push
-      clearTimeout(pushTimer); pushTimer = setTimeout(() => host.overlayPush(JSON.stringify(publicData())).catch(() => {}), 60);
+      // the OBS overlay gets only what its card shows, when that changed; a moment later, so a burst of changes is one push
+      if (info.overlayUrl) { clearTimeout(pushTimer); pushTimer = setTimeout(() => { const j = JSON.stringify(L.overlayData(store.data)); if (j !== pushed) { pushed = j; host.overlayPush(j).catch(() => { pushed = ''; }); } }, 60); }
     }
     const notify = (body, title, url) => host.notify(title || 'Uro', String(body || ''), url || null).catch(() => {});
 
@@ -284,7 +284,7 @@
     timers.push(setTimeout(checkUpdates, 5000), setInterval(checkUpdates, 6 * 60 * 60 * 1000));
     M.usage.start({ api: CFG.statsApi, getId: () => store.data.installId, enabled: () => store.data.state.settings.usage, version: info.version, platform: info.os === 'windows' ? 'win32' : 'linux', fetchImpl: sys.fetch });
     if (store.data.state.settings.steam.auto && store.data.state.settings.steam.profile) timers.push(setTimeout(() => runSteamSync(true), 4000));
-    host.overlayPush(JSON.stringify(publicData())).catch(() => {});
+    host.overlayPush(JSON.stringify(L.overlayData(store.data))).catch(() => {});
     if (firstToast) timers.push(setTimeout(() => broadcast({ toast: firstToast }), 2500));
     host.onBeforeQuit(() => store.flush());
     api._debug = { store, social, checkUpdates, checkShrine, autoBackup, makeBackup, hotkeys: () => hotkeyMap, broadcast };

@@ -34,6 +34,7 @@ function webApp(html, v, ads) {
   html = html.split(pic).join('src="../../img/icon.png"');
   swap(/<!-- core:[^\n]*\n/, `<script>window.URO_WEB = { version: '${require(path.join(root, 'package.json')).version}' };</script>\n`);
   swap('<script src="../core/tauri.js"></script>\n<!-- /core -->', '<script src="uro-web.js"></script>');
+  swap('<script type="module" src="app/main.js">', '<script src="app.js">');
   html = html.replace(/<script src="(?:\.\.\/)?([\w/.-]+)"><\/script>/g, (m, f) => `<script src="${f === 'uro-web.js' ? f : '../app/' + (f.includes('/') ? f : 'renderer/' + f)}?v=${v}"></script>`);
   // what a browser can't do stays out of the way (the elements stay: app.js fills them in)
   swap('<a href="#overlay-setup">', '<a href="#overlay-setup" class="apponly">');

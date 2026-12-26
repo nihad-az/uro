@@ -426,6 +426,31 @@ const t = async (name, fn) => { try { const r = await fn(); if (r === 'skip') { 
     await off.checkVideo(); await off.checkLive(); assert.strictEqual(notes.length, 2, 'turned off in Settings');
   });
 
+  console.log('0.17');
+  await t('the overlay looks the same from its small package as from the whole log', () => {
+    let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n, chars = ['k3', 'k20', 'k7', 's2', 's5'], now = Date.now();
+    for (let round = 0; round < 150; round++) {
+      const d = { matches: [], state: L.normState({}) }, s = d.state.settings, n = rnd(40);
+      for (let i = 0; i < n; i++) { const c = chars[rnd(5)], k = c[0] === 'k';
+        L.applyAdd(d, k ? rnd(4) ? { c, k: rnd(5) } : { c, k: rnd(9), mode: 'duo', p: 'Uro', pc: 'k3' } : rnd(3) ? { c, e: rnd(3) > 0 } : { c, mode: 'squad', n: rnd(5), q: rnd(2) ? 'Ace, Kate' : 'Meg' }, now - (n - i) * 7200e3); }
+      s.last = { k: chars[rnd(3)], s: chars[3 + rnd(2)] }; s.squad.names = rnd(2) ? 'Kate, Ace' : ''; s.killerWin = 3 + rnd(2);
+      if (rnd(2)) d.state.imported[s.last.k] = { cur: rnd(9), best: 20 };
+      if (rnd(2)) s.main = { role: 'k', k: rnd(2) ? 'k20' : 'k7', s: 's2' };
+      s.ov.mode = ['auto', 'solo', 'duo', 'squad'][rnd(4)]; s.ov.role = ['auto', 'k', 's'][rnd(3)];
+      const sent = JSON.parse(JSON.stringify(L.overlayData(d)));
+      assert.strictEqual(L.overlayHTML(sent, 'x'), L.overlayHTML(d, 'x'), JSON.stringify({ round, ov: s.ov, last: s.last }));
+    }
+    const big = { matches: [], state: L.normState({}) }; for (let i = 0; i < 3000; i++) big.matches.push(L.cleanMatch({ c: chars[i % 5], k: 4, e: true, t: now - (3000 - i) * 36e5 }));
+    assert.ok(JSON.stringify(L.overlayData(big)).length < JSON.stringify(big).length / 3);
+  });
+  await t('today counts only today', () => {
+    const noon = new Date(2026, 11, 26, 12).getTime(), day = 864e5, ms = [noon - day, noon - 36e5, noon, noon + day].map(t => ({ t }));
+    assert.deepStrictEqual(L.today(ms, noon).map(m => m.t), [noon - 36e5, noon]); assert.deepStrictEqual(L.today([], noon), []);
+  });
+  await t('the moving background is on until you turn it off', () => {
+    assert.strictEqual(L.normState({}).settings.bgMove, true); assert.strictEqual(L.normState({ settings: { bgMove: false } }).settings.bgMove, false);
+  });
+
   console.log('store');
   await t('saves and reloads, survives a corrupt file', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uro-')), sys = nodeSys();

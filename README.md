@@ -175,16 +175,18 @@ Everything is saved in `%APPDATA%\Uro\uro-data.json`. **Data › Copy backup** g
 
 ```
 npm test           # the app's logic: streaks, storage, backups, feeds, updates... (Node, no packages needed)
+npm run test:ui    # clicks through every tab in a real Chrome (npm install first); the release workflow runs it too
 npm run test:rust  # the Rust parts that need no downloads: overlay server, file safety, start with the computer
 npm run dev        # runs the app
 ```
 
-Open `src/renderer/index.html` in a normal browser to work on the interface in preview mode.
+To work on the interface in preview mode, serve `src/` (for example `npx serve src`) and open `/renderer/index.html` in a normal browser.
 
 Project layout:
 
 ```
 src/renderer/        the app window (red glow, veins and Wesker eye glint in bg.js)
+  app/                 its code: main.js starts it; state.js, ui.js, shell.js are shared; one file per tab in tabs/
 src/core/            Uro's engine, running inside the window:
   core.js              what the Electron main process used to do: hotkeys, Steam, feeds, Shrine, backups, updates
   tauri.js             the bridge to the Rust side (window.uro)
@@ -195,9 +197,10 @@ src/core/            Uro's engine, running inside the window:
 src/shared/          roster and streak/challenge logic, shared by app, overlay and website demo
 src/overlay/         the OBS overlay page
 src-tauri/           the Rust app: tray, start with the computer, files, web requests, notifications,
-  src/main.rs          global hotkeys, updates (Tauri); tauri.conf.json; nsis/hooks.nsh (installer)
+  src/                 main.rs starts it; app, disk, web, desk, spotify, update: one job each
+  nsis/hooks.nsh       the installer's extras
   uro-sys/             overlay server, file safety, autostart, base64 (standard library only)
-test/run.js          tests (test/node-sys.js stands in for the Rust side)
+test/run.js          tests (test/node-sys.js stands in for the Rust side); test/ui.js clicks through the window
 ```
 
 When Behaviour adds a character, add them to the **end** of the list in `src/shared/roster.js`.

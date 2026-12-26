@@ -34,6 +34,9 @@ jobs:
           echo "tag $tag · package.json $pkg · Cargo.toml $cargo"
           if [ "$tag" != "$pkg" ] || [ "$tag" != "$cargo" ]; then echo "::error::Set the version to $tag in package.json and src-tauri/Cargo.toml before tagging."; exit 1; fi
       - run: npm test
+      - run: npm ci --ignore-scripts
+      - name: Click through every tab
+        run: npm run test:ui
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test
         working-directory: src-tauri/uro-sys

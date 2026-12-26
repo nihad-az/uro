@@ -20,7 +20,7 @@
         name: '', nameAsked: false,
         notify: { video: true, live: true, shrine: true, update: true }, collapsed: {},
         custom: { on: false, a: '#d71a2e', b: '#c9a24a', bg: 'k', font: 'tw', cursor: 'w' },
-        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false, spotLyrics: false, spotW: 0, spotH: 0, spotText: 100, spotPlace: 'side'
+        skSort: 'cur', hideSug: {}, spotify: false, spotifyAsked: false, spotLyrics: false, spotW: 0, spotH: 0, spotText: 100, spotPlace: 'side', bgMove: true
       },
       adepts: {}, challenges: [], active: null, steamInfo: null, redeemed: {}, imported: {}
     };
@@ -77,6 +77,7 @@
     o.settings.spotW = px(st.spotW, 220, 720); o.settings.spotH = px(st.spotH, 110, 900); // the size you dragged it to (0 = normal)
     o.settings.spotText = Number.isFinite(st.spotText) ? Math.min(220, Math.max(70, Math.round(st.spotText))) : 100; // lyrics text size, percent
     o.settings.spotPlace = st.spotPlace === 'bar' ? 'bar' : 'side'; // wide windows: a column on the right, or the slim bar at the bottom
+    o.settings.bgMove = st.bgMove !== false; // the moving background
     o.settings.hideSug = {}; for (const [k, v] of Object.entries(obj(st.hideSug))) if (SUG_KEYS.includes(k) && v === true) o.settings.hideSug[k] = true; // hidden "For you" tips
     o.steamInfo = s.steamInfo && typeof s.steamInfo === 'object' ? s.steamInfo : null;
     // streaks people bring in from before Uro: per character, their record and the streak they're on (counted on from t)
@@ -105,13 +106,28 @@
 
   const modeOf = m => m.mode || 'solo';
   const win = (m, st) => m.mode === 'duo' ? +m.k >= +st.settings.duoWin : m.mode === 'squad' ? +m.n >= +st.settings.squadWin : m.r === 'k' ? (+m.k >= +st.settings.killerWin) : !!m.e;
+  /* The logs sorted into piles once, so a screen full of streaks doesn't go through every trial again and again:
+     per role, per role and mode, and per character (solo). Remembered per list until something is added or removed. */
+  const piles = new WeakMap(), NONE = [];
+  function pile(ms, key) {
+    const last = ms.length ? ms[ms.length - 1].t : 0;
+    let p = piles.get(ms);
+    if (!p || p.n !== ms.length || p.last !== last) {
+      p = { n: ms.length, last, by: new Map() };
+      const put = (k, m) => { const l = p.by.get(k); if (l) l.push(m); else p.by.set(k, [m]); };
+      for (const m of ms) { put(m.r, m); put(m.r + ' ' + modeOf(m), m); if (!m.mode) put(m.c, m); }
+      piles.set(ms, p);
+    }
+    return p.by.get(key) || NONE;
+  }
+  const played = (ms, r) => pile(ms, r);
   // one streak per role and mode: solo killer, 2v8 duo, solo survivor, squad
-  const stream = (ms, r, mode) => ms.filter(m => m.r === r && modeOf(m) === (mode || 'solo'));
+  const stream = (ms, r, mode) => pile(ms, r + ' ' + (mode || 'solo'));
   function run(list, st) { let cur = 0, best = 0; for (const m of list) { if (win(m, st)) { cur++; best = Math.max(best, cur); } else cur = 0; } return { cur, best }; }
   /* One character's streak (solo trials only), including a streak brought in from before Uro:
      the imported current streak keeps growing with every win logged after it was entered, until a loss. */
   function charStreak(data, id) {
-    const st = data.state, imp = st.imported[id], all = data.matches.filter(m => m.c === id && !m.mode);
+    const st = data.state, imp = st.imported[id], all = pile(data.matches, id);
     const wins = all.filter(m => win(m, st)).length, r = run(all, st);
     if (!imp) return { cur: r.cur, best: r.best, trials: all.length, wins, imported: null };
     const after = all.filter(m => m.t >= imp.t), ra = run(after, st), unbroken = ra.cur === after.length;
@@ -131,6 +147,12 @@
       return { key, q: last.q || '', label: names.length ? names.join(', ') : 'Randoms (no names)', trials: list.length, wins: list.filter(m => win(m, st)).length, cur: r.cur, best: r.best, last: last.t }; });
   }
   const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  // today's trials of a list (oldest first), looking back from the newest only as far as needed
+  function today(list, now) {
+    const d = new Date(now || Date.now()), from = d.setHours(0, 0, 0, 0), to = d.setDate(d.getDate() + 1);
+    let i = list.length; while (i && list[i - 1].t >= from) i--;
+    return list.slice(i).filter(m => m.t < to);
+  }
   const sorted = ms => ms.slice().sort((a, b) => a.t - b.t);
 
   function applyAdd(data, input, now) {
@@ -161,6 +183,17 @@
     if (ch.type === 'ironman') return R.ROLE[ch.role] + ' Ironman';
     if (ch.type === 'adepts') return 'All ' + R.ROLE[ch.role].toLowerCase() + ' adepts';
     return 'Checklist';
+  }
+
+  /* Makes the liquid in every ring inside `box` flow, 22 times a second (left to itself the browser redraws it 60 times,
+     for the same look). resting() = true: it stands still. */
+  function flow(box, resting) {
+    const STEP = 45; let t = 0;
+    setInterval(() => {
+      if (document.hidden || resting()) return;
+      t += STEP / 1000;
+      for (const g of box.querySelectorAll('.liquid')) { const s = g.ownerSVGElement; if (!s.animationsPaused()) s.pauseAnimations(); s.setCurrentTime(t); }
+    }, STEP);
   }
 
   /* Segmented ring gauge with a heartbeat trace. 10 segments per lap. */
@@ -196,13 +229,13 @@
     const label = n >= 5 ? 'HOT' : n > 0 ? 'STEADY' : 'RESET', col = n >= 5 ? HOT : n > 0 ? STEADY : '#9d978f';
     let ticks = ''; for (let i = 0; i < 60; i++) { const a = i * 6, long = i % 5 === 0, [x0, y0] = P(long ? 101 : 103, a), [x1, y1] = P(107, a); ticks += `<path d="M${x0} ${y0}L${x1} ${y1}"/>`; }
     const ecg = n > 0 ? 'M66 152h22l6-12 8 24 8-30 8 26 5-8h31' : 'M66 152h88';
-    const defs = `<defs>`
-      + `<filter id="${uid}f" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".035 .09" numOctaves="2" seed="7" result="t"><animate attributeName="baseFrequency" values=".035 .09;.05 .07;.03 .1;.035 .09" dur="7s" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="t" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="w"/><feGaussianBlur in="w" stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="w"/></feMerge></filter>`
-      + `<linearGradient id="${uid}l" gradientUnits="userSpaceOnUse" x1="20" y1="110" x2="200" y2="110" spreadMethod="reflect"><stop offset="0" stop-color="${LQ[0]}"/><stop offset=".35" stop-color="${LQ[1]}"/><stop offset=".5" stop-color="${LQ[2]}"/><stop offset=".65" stop-color="${LQ[3]}"/><stop offset="1" stop-color="${LQ[4]}"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 110 110" to="360 110 110" dur="9s" repeatCount="indefinite"/></linearGradient>`
+    const defs = `<defs>` + (!liquid ? '' // an empty ring has nothing that flows
+      : `<filter id="${uid}f" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".035 .09" numOctaves="2" seed="7" result="t"><animate attributeName="baseFrequency" values=".035 .09;.05 .07;.03 .1;.035 .09" dur="7s" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="t" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="w"/><feGaussianBlur in="w" stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="w"/></feMerge></filter>`
+      + `<linearGradient id="${uid}l" gradientUnits="userSpaceOnUse" x1="20" y1="110" x2="200" y2="110" spreadMethod="reflect"><stop offset="0" stop-color="${LQ[0]}"/><stop offset=".35" stop-color="${LQ[1]}"/><stop offset=".5" stop-color="${LQ[2]}"/><stop offset=".65" stop-color="${LQ[3]}"/><stop offset="1" stop-color="${LQ[4]}"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 110 110" to="360 110 110" dur="9s" repeatCount="indefinite"/></linearGradient>`)
       + `<linearGradient id="${uid}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${G1}"/><stop offset=".5" stop-color="${G2}"/><stop offset="1" stop-color="${G1}"/></linearGradient></defs>`;
     return defs
       + `<circle cx="110" cy="110" r="108" fill="none" stroke="url(#${uid}g)" stroke-width="1.5"/><g stroke="${GB}" stroke-opacity=".55" stroke-width="1.2">${ticks}</g>${base}`
-      + `<g class="liquid" filter="url(#${uid}f)" stroke="url(#${uid}l)" stroke-width="16" fill="none" stroke-dasharray="1 1">${liquid}<g stroke="${FLOW}" stroke-opacity=".45" stroke-width="2.4" stroke-linecap="round">${flow}</g></g>`
+      + (!liquid ? '' : `<g class="liquid" filter="url(#${uid}f)" stroke="url(#${uid}l)" stroke-width="16" fill="none" stroke-dasharray="1 1">${liquid}<g stroke="${FLOW}" stroke-opacity=".45" stroke-width="2.4" stroke-linecap="round">${flow}</g></g>`)
       + `<circle cx="110" cy="110" r="76" fill="${opts.see ? '#0c0d0f9e' : '#0c0d0fd9'}" stroke="url(#${uid}g)" stroke-width="1.2"/>`
       + `<text x="110" y="70" text-anchor="middle" fill="${GB}" font-size="11" font-weight="700" letter-spacing="3">WIN STREAK</text>`
       + `<text class="num" x="110" y="126" text-anchor="middle" fill="#ece6dc" font-size="${n > 999 ? 38 : 54}">${n}</text>`
@@ -231,10 +264,19 @@
     let mode = o.mode === 'auto' ? (last ? modeOf(last) : 'solo') : o.mode;
     let r = mode === 'duo' ? 'k' : mode === 'squad' ? 's' : o.role === 'auto' ? (last ? last.r : (st.settings.main.role || 'k')) : o.role;
     if (o.mode === 'auto' && o.role !== 'auto' && last && last.r !== o.role) { r = o.role; mode = 'solo'; }
-    const rm = mode === 'squad' ? squadOf(ms, st.settings.squad.names) : stream(ms, r, mode), today = rm.filter(m => sameDay(m.t, now || Date.now())), tw = today.filter(m => win(m, st)).length;
+    const rm = mode === 'squad' ? squadOf(ms, st.settings.squad.names) : stream(ms, r, mode), td = today(rm, now), tw = td.filter(m => win(m, st)).length;
     const c = st.settings.last[r], s = mode === 'solo' ? charStreak(data, c) : run(rm, st); // solo: the selected character's streak
     const ch = st.challenges.find(c => c.id === st.active);
-    return { r, mode, duo: st.settings.duo, squad: st.settings.squad, me: st.settings.name, c, s, tw, tl: today.length - tw, ch: (o.chal && ch) ? { name: chName(ch), p: progress(ch, data), type: ch.type } : null, o };
+    return { r, mode, duo: st.settings.duo, squad: st.settings.squad, me: st.settings.name, c, s, tw, tl: td.length - tw, ch: (o.chal && ch) ? { name: chName(ch), p: progress(ch, data), type: ch.type } : null, o };
+  }
+  /* What the OBS page is sent: only the trials and settings its card shows (that streak, today's score, your last
+     trial for "auto"), not the whole log. The page draws it with overlayHTML like any other data. */
+  function overlayData(data) {
+    const { matches: ms, state: st } = data, v = overlayModel(data), s = st.settings, last = ms[ms.length - 1];
+    const shown = new Set(v.mode === 'squad' ? squadOf(ms, s.squad.names) : v.mode === 'duo' ? stream(ms, 'k', 'duo') : pile(ms, v.c).concat(today(stream(ms, v.r, 'solo'))));
+    if (last) shown.add(last);
+    const { ov, main, custom, duo, squad, name, killerWin, duoWin, squadWin } = s, imp = st.imported[v.c];
+    return { matches: sorted([...shown]), state: { settings: { ov, main, custom, last: s.last, duo, squad, name, killerWin, duoWin, squadWin }, imported: imp ? { [v.c]: imp } : {}, challenges: [] } };
   }
   /* opts.portrait(id) -> image URL for a character portrait (the OBS page uses the local server, the app uses its cache).
      opts.wesker = the Wesker easter egg is on, so the default look wins over the main's theme. */
@@ -276,7 +318,7 @@
     const left = R.ids(r).filter(id => !st.adepts[id] && id !== main);
     if (left.length) {
       // pick the unearned adept you've played most, so it's a realistic next target
-      const plays = id => ms.filter(x => x.c === id).length;
+      const plays = id => pile(data.matches, id).length;
       const next = left.slice().sort((a, b) => plays(b) - plays(a) || R.ids(r).indexOf(a) - R.ids(r).indexOf(b))[0];
       out.push({ key: 'next', text: `Next ${role} adept: ${R.cname(next)}`, sub: `${R.ids(r).length - left.length - (main && !st.adepts[main] ? 1 : 0)} of ${R.ids(r).length} ${role} adepts done.`, go: 'adepts' });
     }
@@ -288,14 +330,14 @@
     }
     const codes = feeds && feeds.codes && feeds.codes.list ? feeds.codes.list.filter(c => !st.redeemed[c.code]) : [];
     if (codes.length) out.push({ key: 'codes', text: `${codes.length} code${codes.length > 1 ? 's' : ''} to redeem`, sub: codes[0].reward || codes[0].code, go: 'codes' });
-    const today = ms.filter(x => sameDay(x.t, now)), tw = today.filter(x => win(x, st)).length;
-    if (today.length) out.push({ key: 'today', text: `Today ${tw}–${today.length - tw} as ${role}`, sub: tw >= today.length - tw ? 'Keep it going.' : 'One more to turn it around.', go: 'log' });
+    const td = today(ms, now), tw = td.filter(x => win(x, st)).length;
+    if (td.length) out.push({ key: 'today', text: `Today ${tw}–${td.length - tw} as ${role}`, sub: tw >= td.length - tw ? 'Keep it going.' : 'One more to turn it around.', go: 'log' });
     const hide = st.settings.hideSug || {};
     return (opts && opts.all ? out : out.filter(x => !hide[x.key])).slice(0, 6);
   }
   const SUG_KEYS = ['adept', 'goal', 'next', 'queue', 'codes', 'today'];
   const SUG_NAMES = { adept: 'Adept your main', goal: 'Streak goal', next: 'Next adept', queue: 'Queue time', codes: 'Codes to redeem', today: 'Today\'s score' };
 
-  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, stream, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, gaugeSVG, overlayModel, overlayHTML };
+  const L = { esc, suggest, SUG_KEYS, SUG_NAMES, played, stream, today, squadNames, squadKey, squadOf, squads, modeOf, charStreak, DUO_KILLERS, uroboros, DEF, normState, cleanMatch, win, run, sameDay, sorted, applyAdd, progress, chName, flow, gaugeSVG, overlayModel, overlayData, overlayHTML };
   if (typeof module === 'object' && module.exports) module.exports = L; else root.UroLogic = L;
 })(typeof self !== 'undefined' ? self : this);
