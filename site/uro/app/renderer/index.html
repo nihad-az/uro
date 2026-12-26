@@ -227,9 +227,24 @@
 
   <section id="v-overlay-setup" class="grid2" hidden>
     <div class="stack">
-      <div class="seg four" id="ovShows"><button type="button" data-s="streak">Streak</button><button type="button" data-s="today">Today</button><button type="button" data-s="challenge">Challenge</button><button type="button" data-s="build">Build</button></div>
+      <div class="seg five" id="ovShows"><button type="button" data-s="streak">Streak</button><button type="button" data-s="today">Today</button><button type="button" data-s="challenge">Challenge</button><button type="button" data-s="build">Build</button><button type="button" data-s="subscribe">Subscribe</button></div>
       <div class="checker" id="ovPreview"></div>
       <div class="card" id="ovInfo" hidden><p class="hint" id="ovWhat"></p></div>
+      <div class="card stack" id="popOpts" hidden>
+        <p class="hint">A small animation that asks your viewers to subscribe or follow. It comes in, a cursor clicks the button, and it leaves again. In between, nothing is drawn.</p>
+        <div class="row"><button type="button" class="btn red" id="popNow">Show it in OBS now</button><button type="button" class="btn ghost" id="popPlay">Play the preview</button></div>
+        <div class="chf">
+          <div><span class="lb">For</span><div class="seg three" id="popOn"><button type="button" data-v="yt">YouTube</button><button type="button" data-v="tw">Twitch</button><button type="button" data-v="both">Both</button></div></div>
+          <div><span class="lb">How it comes in</span><div class="seg three" id="popAnim"><button type="button" data-v="slide">Slide</button><button type="button" data-v="pop">Pop</button><button type="button" data-v="drop">Drop</button></div></div>
+          <label><span class="lb">Name</span><input type="text" id="popName" maxlength="30" autocomplete="off" placeholder="Your channel"></label>
+          <label><span class="lb">Small line under it</span><input type="text" id="popLine" maxlength="60" autocomplete="off"></label>
+          <label id="popYtRow"><span class="lb">YouTube button</span><input type="text" id="popYt" maxlength="20" autocomplete="off"></label>
+          <label id="popTwRow"><span class="lb">Twitch button</span><input type="text" id="popTw" maxlength="20" autocomplete="off"></label>
+          <label><span class="lb">How often</span><select id="popEvery"></select></label>
+          <label><span class="lb">On screen for</span><select id="popStay"></select></label>
+        </div>
+        <label class="check"><input type="checkbox" id="popMine"> Use my Uro colours instead of red and purple</label>
+      </div>
       <div class="card stack" id="ovOpts">
         <select id="ovRole" aria-label="Show streak for"><option value="auto">Last role played</option><option value="k">Killer</option><option value="s">Survivor</option></select>
         <select id="ovMode" aria-label="Overlay mode"><option value="auto">Mode of your last trial</option><option value="solo">Solo streak</option><option value="duo">2v8 duo streak</option><option value="squad">Squad escape streak</option></select>
@@ -242,7 +257,7 @@
       <div class="urlrow"><code id="ovUrl" class="masked">Starting…</code><button class="btn ghost eyebtn" type="button" id="ovShow" aria-pressed="false" title="Show the link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path class="slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Show</span></button><button class="btn" type="button" id="ovCopy">Copy</button></div>
       <p class="hint" id="ovPriv">Blurred by default so the link stays private on stream. Copy works either way.</p>
       <p class="hint">Size in OBS: <b id="ovSize">480 × 150</b></p>
-      <p class="hint">Each of the four has its own link, so you can show one or all of them.</p>
+      <p class="hint">Each of the five has its own link, so you can show one or all of them.</p>
     </div>
   </section>
 

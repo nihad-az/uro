@@ -652,7 +652,8 @@ body.spot-bar[data-view=log] .toast{bottom:calc(var(--spotbar,60px) + 14px)}
 .away body.uro::before,.away body.uro :is(.card,.sc,.wordmark .glow,.wordmark svg),.away body.uro .gauge:not(.bump,.dodge),.away :is(.ov.uro,.ov .tn,.livedot::before,.spotlive i){animation-play-state:paused}
 
 /* ---------- 0.18: Streaks › Stats and Challenges, the four OBS cards, Share ---------- */
-.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{letter-spacing:.06em;font-size:14px;padding:0 4px}
+.seg.five{grid-template-columns:repeat(5,auto)}.seg.five button{letter-spacing:.03em;font-size:13px;padding:0 6px}
+.checker:has(>.pop){overflow:hidden;min-height:120px;display:grid;align-items:center;justify-items:start}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,42vw),1fr));gap:10px}#stRole button{padding:0 14px}
 @media(max-width:560px){.tiles{grid-template-columns:1fr 1fr}.tile{padding:12px}.tile>b{font-size:30px}}
 .tile{display:grid;align-content:start;gap:3px;padding:16px;border:1px solid var(--line);background:var(--panel)}
@@ -687,4 +688,5 @@ body.spot-bar[data-view=log] .toast{bottom:calc(var(--spotbar,60px) + 14px)}
 .sharebtn{position:absolute;z-index:2;top:12px;right:12px;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid var(--line);background:#0b0c0ecc;color:var(--mute);font:400 13px var(--stencil);letter-spacing:.06em}
 .sharebtn:hover{color:var(--ink);border-color:var(--red2)}.sharebtn svg{width:16px;height:16px}
 .sharebox{width:min(760px,100%);grid-template-rows:auto auto auto;overflow:auto}.sharebox canvas{display:block;width:100%;height:auto;border:1px solid var(--line)}
-@media(max-width:700px){.srs{grid-template-columns:minmax(0,1fr)}.sr{grid-template-columns:42px minmax(0,1fr) 92px 50px;gap:9px}.sr .mp{width:42px;height:42px}#v-streaks .seg.three button{letter-spacing:.04em;font-size:13px}.seg.four button{font-size:12px}}
+@media(max-width:700px){.srs{grid-template-columns:minmax(0,1fr)}.sr{grid-template-columns:42px minmax(0,1fr) 92px 50px;gap:9px}.sr .mp{width:42px;height:42px}#v-streaks .seg.three button{letter-spacing:.04em;font-size:13px}.seg.five{grid-template-columns:repeat(3,1fr)}}
+#popOpts .chf{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}#popOpts .chf .seg button{font-size:13px;letter-spacing:.02em}

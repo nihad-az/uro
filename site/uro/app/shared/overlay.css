@@ -25,3 +25,28 @@
 .ov .bi.p{position:relative;padding-top:66px}
 .ov .bi.p .bimg{position:absolute;top:0;left:50%;width:62px;height:62px;margin-left:-31px}
 .ov .bi.p::before{content:"";position:absolute;top:8px;left:50%;width:46px;height:46px;margin-left:-23px;box-sizing:border-box;transform:rotate(45deg);background:color-mix(in srgb,var(--acc,#d71a2e) 24%,#0b0c0e);border:2px solid color-mix(in srgb,var(--acc,#d71a2e) 75%,#000)}
+
+/* ---------- the subscribe / follow animation (popHTML in logic.js) ----------
+   --stay = how long it's on screen: in, the cursor comes (30%), clicks (45%), the button changes, out. Only transform and
+   opacity move, which the graphics card does by itself. */
+.pop{position:relative;display:inline-flex;align-items:center;gap:14px;box-sizing:border-box;max-width:460px;margin:6px 0;padding:12px 16px 12px 12px;border-radius:14px;background:#0e0f12f2;color:#fff;font:400 16px/1.2 Roboto,Arial,sans-serif;font-synthesis:initial;box-shadow:0 0 0 2px var(--c),0 6px 18px #0009;will-change:transform,opacity;animation:popIn .6s cubic-bezier(.2,.9,.3,1.15) both,popOut .5s ease-in calc(var(--stay) - .55s) forwards}
+.pop.type{font-family:'Special Elite','Courier New',monospace;font-synthesis:none}
+.pop.hold{animation:popIn .6s cubic-bezier(.2,.9,.3,1.15) both}
+.pop.slide{--from:translateX(-110%)}.pop.pop{--from:scale(.3)}.pop.drop{--from:translateY(-140%)}
+.pop .pi{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:11px;background:var(--c)}
+.pop .pi svg{width:34px;height:34px}
+.pop .pt{min-width:0}.pop .pt b{display:block;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop.type .pt b{font-weight:400}
+.pop .pt small{display:block;margin-top:3px;font-size:14px;color:#c9c9cf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop .pb{flex:none;display:grid;margin-left:4px;font-weight:700;animation:popPress .3s ease-out calc(var(--stay)*.45) both}
+.pop.type .pb{font-weight:400}
+.pop .pb i{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 16px;border-radius:9px;background:var(--c);font-style:normal;white-space:nowrap;animation:popGone .01s linear calc(var(--stay)*.45) forwards}
+.pop .pb i+i{background:#3a3b42;opacity:0;animation-name:popHere}
+.pop .pb i svg{width:18px;height:18px}
+.pop .pc{position:absolute;right:26px;bottom:2px;width:30px;height:30px;opacity:0;animation:popCursor calc(var(--stay)*.42) cubic-bezier(.3,.7,.3,1) calc(var(--stay)*.22) both}
+@keyframes popIn{from{transform:var(--from);opacity:0}}
+@keyframes popOut{to{transform:var(--from);opacity:0}}
+@keyframes popPress{40%{transform:scale(.9)}}
+@keyframes popGone{to{opacity:0}}
+@keyframes popHere{to{opacity:1}}
+@keyframes popCursor{0%{transform:translate(50px,46px);opacity:0}20%{opacity:1}50%,64%{transform:none;opacity:1}57%{transform:scale(.82)}100%{transform:translate(34px,40px);opacity:0}}
