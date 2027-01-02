@@ -1,0 +1,556 @@
+{
+ "source": {
+  "name": "DBD Coupons",
+  "url": "https://www.dbdcoupons.com/"
+ },
+ "list": [
+  {
+   "code": "SCOOBY",
+   "reward": "Scooby Snacks & Collar Tag Charms",
+   "desc": "",
+   "expires": "January 11 2027",
+   "types": [
+    "charm"
+   ],
+   "isNew": true,
+   "priority": 5.3,
+   "added": "11 December"
+  },
+  {
+   "code": "SANTACLOWNBNR",
+   "reward": "Santa Banner",
+   "desc": "",
+   "expires": "December 31 2026",
+   "types": [
+    "banner"
+   ],
+   "isNew": false,
+   "priority": 5.2,
+   "added": "9 December"
+  },
+  {
+   "code": "HARTSHORNE",
+   "reward": "Bunny Ride Charm",
+   "desc": "",
+   "expires": "First of January 2027",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 5.1,
+   "added": "30 November"
+  },
+  {
+   "code": "DBDXHS",
+   "reward": "200k Bloodpoints",
+   "desc": "",
+   "expires": "31 December",
+   "types": [
+    "bloodpoints"
+   ],
+   "isNew": false,
+   "priority": 5,
+   "added": "30 October"
+  },
+  {
+   "code": "DBDXHH",
+   "reward": "200k Bloodpoints",
+   "desc": "",
+   "expires": "31 December",
+   "types": [
+    "bloodpoints"
+   ],
+   "isNew": false,
+   "priority": 4.9,
+   "added": "30 October"
+  },
+  {
+   "code": "DBDDY",
+   "reward": "200k Bloodpoints",
+   "desc": "",
+   "expires": "31 December",
+   "types": [
+    "bloodpoints"
+   ],
+   "isNew": false,
+   "priority": 4.8,
+   "added": "30 October"
+  },
+  {
+   "code": "GRASPINGTHEDARKNESS",
+   "reward": "Eyes in the Darkness Badge & Grasping Hallway Banner",
+   "desc": "Eyes in the Darkness Badge & Grasping Hallway Banner",
+   "expires": "",
+   "types": [
+    "badge",
+    "banner"
+   ],
+   "isNew": false,
+   "priority": 4.2
+  },
+  {
+   "code": "LIFEOFTHEPARTY",
+   "reward": "Party Dwight Figurine",
+   "desc": "Party Dwight Figurine",
+   "expires": "",
+   "types": [
+    "figurine",
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 4.1
+  },
+  {
+   "code": "FINDERSCREEPERS",
+   "reward": "Elodie Banner & Badge",
+   "desc": "Elodie Banner and Badge",
+   "expires": "",
+   "types": [
+    "badge",
+    "banner"
+   ],
+   "isNew": false,
+   "priority": 4
+  },
+  {
+   "code": "IFLOOKSCOULDCHILL",
+   "reward": "Frosty Eyes Killer Cosmetics",
+   "desc": "For all killers.",
+   "expires": "",
+   "types": [
+    "cosmetic"
+   ],
+   "isNew": false,
+   "priority": 3.9
+  },
+  {
+   "code": "REDDIT1MIL",
+   "reward": "8-bit Crow Badge",
+   "desc": "Show off in style.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 3.8
+  },
+  {
+   "code": "WARRIORPUPPERS",
+   "reward": "Warrior Puppers Charm",
+   "desc": "Adorable warrior charm.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 3.7
+  },
+  {
+   "code": "LETSROLL",
+   "reward": "Dwight Miniature Charm",
+   "desc": "Mini Dwight for your hook.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 3.6
+  },
+  {
+   "code": "NIGHTSHIFT",
+   "reward": "Horror Attraction Banner",
+   "desc": "Springtrap from the Five Nights at Freddy's crossover.",
+   "expires": "",
+   "types": [
+    "banner"
+   ],
+   "isNew": false,
+   "priority": 3.5
+  },
+  {
+   "code": "BDGPRIDE",
+   "reward": "Pride Player Badge",
+   "desc": "Celebrate pride with this badge.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 3.4
+  },
+  {
+   "code": "BDGPRG",
+   "reward": "Progress Pride Badge",
+   "desc": "Fly the updated pride colors.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 3.3
+  },
+  {
+   "code": "BDGL",
+   "reward": "WLW Pride Badge",
+   "desc": "Love is love.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 3.2
+  },
+  {
+   "code": "BDGM",
+   "reward": "MLM Pride Badge",
+   "desc": "For men loving men.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 3.1
+  },
+  {
+   "code": "BDGB",
+   "reward": "Bisexual Pride Badge",
+   "desc": "Bi and proud.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 3
+  },
+  {
+   "code": "BDGP",
+   "reward": "Pansexual Pride Badge",
+   "desc": "Celebrate pan pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.9
+  },
+  {
+   "code": "BDGT",
+   "reward": "Trans Pride Badge",
+   "desc": "Show trans pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.8
+  },
+  {
+   "code": "BDGGQ",
+   "reward": "Genderqueer Pride Badge",
+   "desc": "Be yourself.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.7
+  },
+  {
+   "code": "BDGGF",
+   "reward": "Genderfluid Pride Badge",
+   "desc": "Celebrate fluidity.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.6
+  },
+  {
+   "code": "BDGNB",
+   "reward": "Non-Binary Pride Badge",
+   "desc": "For NB players.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.5
+  },
+  {
+   "code": "BDGIS",
+   "reward": "Intersex Pride Badge",
+   "desc": "Celebrate intersex pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.4
+  },
+  {
+   "code": "BDGAG",
+   "reward": "Agender Pride Badge",
+   "desc": "Agender pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.3
+  },
+  {
+   "code": "BDG2S",
+   "reward": "Two-Spirit Pride Badge",
+   "desc": "Celebrate 2S identity.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.2
+  },
+  {
+   "code": "BDGPA",
+   "reward": "Polyamory Pride Badge",
+   "desc": "Show your poly pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2.1
+  },
+  {
+   "code": "BDGAS",
+   "reward": "Asexual Pride Badge",
+   "desc": "Ace pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 2
+  },
+  {
+   "code": "BDGAR",
+   "reward": "Aromantic Pride Badge",
+   "desc": "Aro pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 1.9
+  },
+  {
+   "code": "BDGDM",
+   "reward": "Demisexual Pride Badge",
+   "desc": "Demi pride.",
+   "expires": "",
+   "types": [
+    "badge"
+   ],
+   "isNew": false,
+   "priority": 1.8
+  },
+  {
+   "code": "POLYFLAG",
+   "reward": "Polyamory Flag Charm",
+   "desc": "Poly pride charm.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.7
+  },
+  {
+   "code": "DEMISFLAG",
+   "reward": "Demisexual Flag Charm",
+   "desc": "Demi pride charm.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.6
+  },
+  {
+   "code": "AROMFLAG",
+   "reward": "Aromantic Flag Charm",
+   "desc": "Aro pride charm.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.5
+  },
+  {
+   "code": "TWOSFLAG",
+   "reward": "Two-Spirit Flag Charm",
+   "desc": "2S pride charm.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.4
+  },
+  {
+   "code": "FLAGL",
+   "reward": "WLW Flag Charm",
+   "desc": "WLW pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.3
+  },
+  {
+   "code": "MFLAG",
+   "reward": "MLM Flag Charm",
+   "desc": "MLM pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.2
+  },
+  {
+   "code": "FLAGB",
+   "reward": "Bisexual Flag Charm",
+   "desc": "Bi pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1.1
+  },
+  {
+   "code": "FLAGP",
+   "reward": "Pansexual Flag Charm",
+   "desc": "Pan pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 1
+  },
+  {
+   "code": "FLAGT",
+   "reward": "Transgender Flag Charm",
+   "desc": "Trans pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.9
+  },
+  {
+   "code": "ISFLAG",
+   "reward": "Intersex Flag Charm",
+   "desc": "Intersex pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.8
+  },
+  {
+   "code": "AFLAGG",
+   "reward": "Agender Flag Charm",
+   "desc": "Agender pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.7
+  },
+  {
+   "code": "GFLAGF",
+   "reward": "Genderfluid Flag Charm",
+   "desc": "Genderfluid pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.6
+  },
+  {
+   "code": "NBFLAG",
+   "reward": "Non-Binary Flag Charm",
+   "desc": "NB pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.5
+  },
+  {
+   "code": "GFLAGQ",
+   "reward": "Genderqueer Flag Charm",
+   "desc": "Genderqueer pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.4
+  },
+  {
+   "code": "AFLAGS",
+   "reward": "Asexual Flag Charm",
+   "desc": "Ace pride flag.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.3
+  },
+  {
+   "code": "KINDRD",
+   "reward": "Glance of Pride Charm",
+   "desc": "Unique pride charm.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.2
+  },
+  {
+   "code": "CAWCAW",
+   "reward": "Feathers of Pride Charm",
+   "desc": "Celebrate with style.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0.1
+  },
+  {
+   "code": "PRIDE",
+   "reward": "Rainbow Flag Charm",
+   "desc": "Classic rainbow pride.",
+   "expires": "",
+   "types": [
+    "charm"
+   ],
+   "isNew": false,
+   "priority": 0
+  }
+ ]
+}
